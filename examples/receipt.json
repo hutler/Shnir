@@ -1,0 +1,7 @@
+{
+  "event_id": "demo-01",
+  "receipt_id": "r1",
+  "state": "queued",
+  "pending_files": [],
+  "request_id": "req1"
+}

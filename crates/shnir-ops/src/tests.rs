@@ -1,0 +1,209 @@
+use super::*;
+async fn rig() -> (tempfile::TempDir, App, Actor) {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).await.unwrap();
+    let a = App {
+        store: Arc::new(store),
+        uploads: Arc::new(tokio::sync::Semaphore::new(4)),
+        max_events: 100,
+        quota: 1024,
+    };
+    a.store.bootstrap("fixture").await.unwrap();
+    let admin = a.auth("fixture", false, "qa").await.unwrap();
+    q("INSERT INTO projects(id,name) VALUES('tide','QA')")
+        .execute(a.db())
+        .await
+        .unwrap();
+    let key = a
+        .issue_key(
+            &admin,
+            "tide",
+            &json!({"actor_id":"sender","role":"ingest"}),
+        )
+        .await
+        .unwrap();
+    let sender = a
+        .auth(key["token"].as_str().unwrap(), false, "qa")
+        .await
+        .unwrap();
+    (dir, a, sender)
+}
+fn sample(id: &str, t: i64) -> V {
+    json!({"schema_version":1,"event_id":id,"kind":"error","severity":"error","environment":"qa","occurred_at":stamp(t),"exception":{"type":"Dummy"},"build_id":"next"})
+}
+#[tokio::test]
+async fn lease_expiry_retry_and_quarantine() {
+    let (_dir, app, s) = rig().await;
+    let t = now();
+    app.receive(&s, "tide", sample("a", t)).await.unwrap();
+    q("UPDATE jobs SET lease='expired',until=?")
+        .bind(t + 90)
+        .execute(app.db())
+        .await
+        .unwrap();
+    assert!(!app.work(t).await.unwrap());
+    assert!(app.work(t + 91).await.unwrap());
+    q("INSERT INTO jobs(project,id) VALUES('tide','a')")
+        .execute(app.db())
+        .await
+        .unwrap();
+    app.work(t + 92).await.unwrap();
+    assert_eq!(
+        scalar::<_, i64>("SELECT count FROM issues")
+            .fetch_one(app.db())
+            .await
+            .unwrap(),
+        1
+    );
+    app.receive(&s, "tide", sample("b", t)).await.unwrap();
+    q("UPDATE events SET payload='malformed' WHERE id='b'")
+        .execute(app.db())
+        .await
+        .unwrap();
+    for n in [0, 5, 35] {
+        assert!(app.work(t + n).await.unwrap());
+    }
+    assert_eq!(
+        scalar::<_, String>("SELECT state FROM events WHERE id='b'")
+            .fetch_one(app.db())
+            .await
+            .unwrap(),
+        "quarantine"
+    );
+    app.db().close().await;
+}
+#[tokio::test]
+async fn regression_only_from_trusted_lineage() {
+    let (_dir, app, s) = rig().await;
+    let t = now();
+    let admin = app.auth("fixture", false, "qa").await.unwrap();
+    app.receive(&s, "tide", sample("initial", t - 60))
+        .await
+        .unwrap();
+    app.work(t).await.unwrap();
+    let id: String = scalar("SELECT id FROM issues")
+        .fetch_one(app.db())
+        .await
+        .unwrap();
+    app.change(
+        &admin,
+        "tide",
+        &id,
+        1,
+        &json!({"status":"Resolved","fix_build_id":"fixed"}),
+    )
+    .await
+    .unwrap();
+    q("INSERT INTO releases VALUES('tide','fixed',NULL),('tide','next','fixed')")
+        .execute(app.db())
+        .await
+        .unwrap();
+    for (event, time, trusted, want) in [
+        ("late", t - 60, true, "Resolved"),
+        ("untrusted", t + 50, false, "Resolved"),
+        ("repeat", t + 60, true, "Regressed"),
+    ] {
+        app.receive(&s, "tide", sample(event, time)).await.unwrap();
+        if trusted {
+            q("UPDATE events SET trust='trusted' WHERE id=?")
+                .bind(event)
+                .execute(app.db())
+                .await
+                .unwrap();
+        }
+        app.work(t + 60).await.unwrap();
+        assert_eq!(
+            scalar::<_, String>("SELECT status FROM issues")
+                .fetch_one(app.db())
+                .await
+                .unwrap(),
+            want
+        );
+    }
+    app.db().close().await;
+}
+#[tokio::test]
+async fn retention_keeps_totals_and_receipts() {
+    let (_dir, mut app, s) = rig().await;
+    let t = now();
+    let mut event = sample("a", t);
+    event["attachments"] = json!([{"file_id":"f","kind":"log","size":1,"sha256":hash("a")}]);
+    app.receive(&s, "tide", event.clone()).await.unwrap();
+    app.work(t).await.unwrap();
+    app.max_events = 1;
+    assert_eq!(
+        app.receive(&s, "tide", sample("b", t)).await.unwrap_err().0,
+        429
+    );
+    let tmp = app.store.root.join("staging/test");
+    std::fs::write(&tmp, "a").unwrap();
+    app.put("tide", "a", "f", &tmp).await.unwrap();
+    app.work(t).await.unwrap();
+    let later = t + 31 * 86400;
+    assert_eq!(app.cleanup(later, true).await.unwrap()["bytes"], 1);
+    assert_eq!(app.cleanup(later, false).await.unwrap()["files"], 1);
+    assert_eq!(app.cleanup(later, false).await.unwrap()["files"], 0);
+    assert_eq!(app.receive(&s, "tide", event).await.unwrap().0, 200);
+    assert_eq!(
+        scalar::<_, i64>("SELECT count FROM issues")
+            .fetch_one(app.db())
+            .await
+            .unwrap(),
+        1
+    );
+    app.db().close().await;
+}
+#[tokio::test]
+async fn budget_and_cursor_scope() {
+    let (_dir, app, s) = rig().await;
+    let t = now();
+    let mut event = sample("a", t);
+    event["breadcrumbs"] = json!(vec![
+        json!({"category":"test","at":stamp(t),"action":"repeated"});
+        40
+    ]);
+    app.receive(&s, "tide", event).await.unwrap();
+    app.work(t).await.unwrap();
+    let reader = app.auth("fixture", false, "qa").await.unwrap();
+    let i: String = scalar("SELECT id FROM issues")
+        .fetch_one(app.db())
+        .await
+        .unwrap();
+    let mut args = json!({"project_id":"tide","issue_id":i,"max_bytes":1024});
+    let page = app.op(&reader, "get_context", args.clone()).await.unwrap();
+    assert!(page.to_string().len() <= 1024);
+    assert_eq!(page["truncated"], true);
+    args["cursor"] = page["next_cursor"].clone();
+    let next = app.op(&reader, "get_context", args.clone()).await.unwrap();
+    assert_ne!(page["facts"][0]["ref"], next["facts"][0]["ref"]);
+    assert_eq!(page["snapshot_id"], next["snapshot_id"]);
+    args["max_bytes"] = json!(2000);
+    assert_eq!(
+        app.op(&reader, "get_context", args).await.unwrap_err().0,
+        410
+    );
+    app.db().close().await;
+}
+#[tokio::test]
+async fn rotation_and_migration_guard() {
+    let (dir, app, _s) = rig().await;
+    let admin = app.auth("fixture", false, "qa").await.unwrap();
+    let mut spec = json!({"actor_id":"test","role":"agent","owner":"qa"});
+    let first = app.issue_key(&admin, "tide", &spec).await.unwrap();
+    spec["rotate"] = json!(true);
+    let second = app.issue_key(&admin, "tide", &spec).await.unwrap();
+    assert!(
+        app.auth(first["token"].as_str().unwrap(), false, "1")
+            .await
+            .is_err()
+    );
+    assert!(
+        app.auth(second["token"].as_str().unwrap(), false, "2")
+            .await
+            .is_ok()
+    );
+    q("PRAGMA user_version=9").execute(app.db()).await.unwrap();
+    app.db().close().await;
+    drop(app);
+    assert!(Store::open(dir.path()).await.is_err());
+}

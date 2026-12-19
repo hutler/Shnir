@@ -1,0 +1,689 @@
+[
+  {
+    "name": "whoami",
+    "since": 1,
+    "description": "whoami (Shnir v1)",
+    "effect": "read",
+    "required_scopes": [],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "actor_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "role": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "actor_id",
+        "role"
+      ]
+    }
+  },
+  {
+    "name": "capabilities",
+    "since": 1,
+    "description": "capabilities (Shnir v1)",
+    "effect": "read",
+    "required_scopes": [],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "operations": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "operations"
+      ]
+    }
+  },
+  {
+    "name": "list_projects",
+    "since": 1,
+    "description": "list projects (Shnir v1)",
+    "effect": "read",
+    "required_scopes": [],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "items": {
+          "type": "array"
+        },
+        "next_cursor": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "items",
+        "next_cursor"
+      ]
+    }
+  },
+  {
+    "name": "list_issues",
+    "since": 1,
+    "description": "list issues (Shnir v1)",
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "cursor": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "from": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "to": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "q": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "kind": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "status": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "build_id": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "environment": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "module": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "channel": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "tag": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 260
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "items": {
+          "type": "array"
+        },
+        "next_cursor": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "items",
+        "next_cursor"
+      ]
+    }
+  },
+  {
+    "name": "get_issue",
+    "since": 1,
+    "description": "get issue (Shnir v1)",
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "issue_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "project_id",
+        "issue_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "issue_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "project_id",
+        "issue_id"
+      ]
+    }
+  },
+  {
+    "name": "list_events",
+    "since": 1,
+    "description": "list events (Shnir v1)",
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "issue_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "cursor": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "project_id",
+        "issue_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "items": {
+          "type": "array"
+        },
+        "next_cursor": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "items",
+        "next_cursor"
+      ]
+    }
+  },
+  {
+    "name": "get_event",
+    "since": 1,
+    "description": "get event (Shnir v1)",
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "project_id",
+        "event_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "project_id",
+        "event_id"
+      ]
+    }
+  },
+  {
+    "name": "get_context",
+    "since": 1,
+    "description": "get context (Shnir v1)",
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "issue_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65536
+        },
+        "cursor": {
+          "type": "string",
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "project_id",
+        "issue_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "snapshot_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "issue_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "facts": {
+          "type": "array"
+        },
+        "missing": {
+          "type": "array"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "snapshot_id",
+        "project_id",
+        "issue_id",
+        "event_id",
+        "facts",
+        "missing",
+        "truncated",
+        "next_cursor"
+      ]
+    }
+  },
+  {
+    "name": "get_breadcrumbs",
+    "since": 1,
+    "description": "get breadcrumbs (Shnir v1)",
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "project_id",
+        "event_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "breadcrumbs": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "breadcrumbs"
+      ]
+    }
+  }
+]

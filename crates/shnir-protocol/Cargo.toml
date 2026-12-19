@@ -5,3 +5,8 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 [dependencies]
+anyhow.workspace=true
+chrono.workspace=true
+serde.workspace=true
+serde_json.workspace=true
+jsonschema.workspace=true

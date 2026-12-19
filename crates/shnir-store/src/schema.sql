@@ -1,0 +1,17 @@
+CREATE TABLE projects(id TEXT PRIMARY KEY, name TEXT NOT NULL, archived INTEGER DEFAULT 0, generation INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE keys(digest TEXT PRIMARY KEY,actor TEXT NOT NULL UNIQUE,role TEXT NOT NULL,project TEXT NOT NULL,owner TEXT NOT NULL,raw INTEGER NOT NULL,expires INTEGER NOT NULL,revoked INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE sessions(digest TEXT PRIMARY KEY,key_hash TEXT NOT NULL REFERENCES keys(digest),csrf TEXT NOT NULL,expires INTEGER NOT NULL);
+CREATE TABLE audit(seq INTEGER PRIMARY KEY,at INTEGER NOT NULL,actor TEXT,action TEXT,subject TEXT,project TEXT,session TEXT,request TEXT);
+CREATE TABLE issues(project TEXT REFERENCES projects(id),id TEXT, fingerprint TEXT NOT NULL,title TEXT,kind TEXT,severity TEXT,first_seen TEXT,last_seen TEXT,count INTEGER,status TEXT,owner TEXT,revision INTEGER,closed INTEGER,fix TEXT,PRIMARY KEY(project,id),UNIQUE(project,fingerprint));
+CREATE TABLE history(project TEXT,issue TEXT,actor TEXT,status TEXT,at TEXT,owner TEXT,FOREIGN KEY(project,issue) REFERENCES issues(project,id));
+CREATE TABLE events(project TEXT REFERENCES projects(id),id TEXT,receipt TEXT NOT NULL,checksum TEXT NOT NULL,accepted INTEGER NOT NULL,occurred TEXT NOT NULL,payload TEXT,state TEXT NOT NULL,issue TEXT,trust TEXT NOT NULL,PRIMARY KEY(project,id),FOREIGN KEY(project,issue) REFERENCES issues(project,id));
+CREATE TABLE jobs(project TEXT,id TEXT,tries INTEGER DEFAULT 0,lease TEXT,until INTEGER NOT NULL DEFAULT 0,error TEXT,PRIMARY KEY(project,id),FOREIGN KEY(project,id) REFERENCES events(project,id) ON DELETE CASCADE);
+CREATE TABLE files(project TEXT,id TEXT,fid TEXT,kind TEXT,sha TEXT,size INTEGER,state TEXT,path TEXT,PRIMARY KEY(project,id,fid),FOREIGN KEY(project,id) REFERENCES events(project,id) ON DELETE CASCADE);
+CREATE TABLE releases(project TEXT REFERENCES projects(id),id TEXT,previous TEXT,PRIMARY KEY(project,id));
+CREATE TABLE counters(project TEXT,metric TEXT,total INTEGER,PRIMARY KEY(project,metric));
+CREATE INDEX timeline ON issues(project,last_seen DESC,id);
+CREATE INDEX recent ON events(project,issue,occurred DESC,id);
+CREATE INDEX ttl ON events(accepted);
+CREATE INDEX due ON jobs(until);
+CREATE INDEX transitions ON history(project,issue);
+PRAGMA user_version=1;

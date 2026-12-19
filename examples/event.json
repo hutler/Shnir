@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "event_id": "demo-01",
+  "occurred_at": "2026-12-19T10:15:00Z",
+  "kind": "error",
+  "severity": "error",
+  "environment": "qa",
+  "build_id": "demo-42",
+  "exception": {
+    "type": "InventoryError",
+    "message": "Item missing",
+    "frames": [
+      {
+        "module": "game",
+        "function": "Inventory::remove",
+        "file": "Inventory.cpp",
+        "line": 42
+      }
+    ]
+  },
+  "breadcrumbs": [
+    {
+      "at": "2026-12-19T10:14:59Z",
+      "category": "inventory",
+      "action": "drop"
+    }
+  ]
+}

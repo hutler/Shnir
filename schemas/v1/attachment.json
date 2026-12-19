@@ -1,0 +1,36 @@
+{
+  "type": "object",
+  "properties": {
+    "file_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      }
+    },
+    "kind": {
+      "enum": [
+        "minidump",
+        "log",
+        "screenshot"
+      ]
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "required": [
+    "file_id",
+    "kind",
+    "size",
+    "sha256"
+  ]
+}

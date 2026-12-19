@@ -1,1 +1,181 @@
 #![forbid(unsafe_code)]
+use regex::Regex;
+use serde_json::{Value as V, json};
+use sha2::{Digest, Sha256};
+use std::sync::LazyLock;
+static SECRET: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)(?:bearer\s+|(?:password|passwd|secret|api[_-]?key|token|authorization|cookie)\s*[:=]\s*|https?://|shn_)[^\r\n]*|[\w.+-]+@[\w.-]+\.\w+"#).unwrap()
+});
+static VOLATILE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)0x[0-9a-f]+|\b\d+\b").unwrap());
+pub fn scrub(s: &str) -> String {
+    SECRET.replace_all(s, "[redacted]").into_owned()
+}
+fn clean(v: &mut V) {
+    match v {
+        V::String(s) => *s = scrub(s),
+        V::Array(a) => a.iter_mut().for_each(clean),
+        V::Object(o) => {
+            o.retain(|k, _| {
+                let s = k.to_ascii_lowercase();
+                ![
+                    "password",
+                    "secret",
+                    "token",
+                    "api_key",
+                    "authorization",
+                    "cookie",
+                    "email",
+                    "key",
+                    "passwd",
+                ]
+                .iter()
+                .any(|w| s.contains(w))
+                    && !SECRET.is_match(k)
+            });
+            o.values_mut().for_each(clean)
+        }
+        _ => {}
+    }
+}
+fn fields(v: &mut V, allowed: &[&str]) {
+    if let Some(o) = v.as_object_mut() {
+        o.retain(|k, _| allowed.contains(&k.as_str()))
+    }
+}
+pub fn sanitize(v: &mut V) {
+    fields(
+        v,
+        &[
+            "schema_version",
+            "environment",
+            "kind",
+            "severity",
+            "event_id",
+            "occurred_at",
+            "component",
+            "channel",
+            "build_id",
+            "session_id",
+            "fingerprint",
+            "reason",
+            "message",
+            "exception",
+            "tags",
+            "breadcrumbs",
+            "attachments",
+        ],
+    );
+    if let Some(x) = v.get_mut("exception") {
+        fields(x, &["type", "module", "message", "frames"]);
+        if let Some(frames) = x.get_mut("frames").and_then(V::as_array_mut) {
+            for f in frames {
+                fields(f, &["module", "function", "file", "line", "rva"]);
+                for k in ["file", "module"] {
+                    if let Some(s) = f[k].as_str() {
+                        f[k] = json!(s.rsplit(['/', '\\']).next());
+                    }
+                }
+            }
+        }
+    }
+    for (k, allowed) in [
+        ("breadcrumbs", &["at", "category", "action"][..]),
+        ("attachments", &["file_id", "kind", "size", "sha256"][..]),
+    ] {
+        if let Some(a) = v.get_mut(k).and_then(V::as_array_mut) {
+            for x in a {
+                fields(x, allowed)
+            }
+        }
+    }
+    for key in ["exception", "message", "tags", "breadcrumbs", "reason"] {
+        if let Some(x) = v.get_mut(key) {
+            clean(x)
+        }
+    }
+}
+pub fn title(v: &V) -> String {
+    [
+        &v["exception"]["type"],
+        &v["message"],
+        &v["reason"],
+        &v["kind"],
+    ]
+    .into_iter()
+    .find_map(V::as_str)
+    .unwrap_or("event")
+    .chars()
+    .take(180)
+    .collect()
+}
+pub fn grouping(v: &V) -> (String, &'static str) {
+    let e = &v["exception"];
+    let mut symbols = vec![];
+    let mut raw = vec![];
+    if let Some(a) = e["frames"].as_array() {
+        for f in a {
+            let m = f["module"].as_str().unwrap_or_default();
+            if ["ntdll.dll", "kernel32.dll", "kernelbase.dll", "libc.so.6"]
+                .contains(&m.to_ascii_lowercase().as_str())
+            {
+                continue;
+            }
+            if let Some(fun) = f["function"].as_str().filter(|s| !s.is_empty()) {
+                if symbols.len() < 5 {
+                    symbols.push(json!([m, fun]));
+                }
+            } else if !f["rva"].is_null() && raw.len() < 5 {
+                raw.push(json!([m, f["rva"]]));
+            }
+        }
+    }
+    let (mode, key) = if let Some(fp) = v.get("fingerprint") {
+        ("custom", fp.clone())
+    } else if !symbols.is_empty() {
+        ("frames", json!(symbols))
+    } else if !raw.is_empty() {
+        ("provisional", json!([v["build_id"], raw]))
+    } else {
+        let msg = e["message"]
+            .as_str()
+            .or(v["message"].as_str())
+            .or(v["reason"].as_str())
+            .unwrap_or_default();
+        (
+            "message",
+            json!([v["component"], e["module"], VOLATILE.replace_all(msg, "#")]),
+        )
+    };
+    let bytes = json!([1, v["kind"], e["type"], mode, key]).to_string();
+    (format!("{:x}", Sha256::digest(bytes)), mode)
+}
+pub fn transition(old: &str, new: &str) -> bool {
+    old == new
+        || match old {
+            "New" | "Investigating" | "Open" | "Regressed" => {
+                matches!(new, "Open" | "Investigating" | "Resolved" | "Ignored")
+            }
+            "Resolved" | "Ignored" => matches!(new, "Archived" | "Open"),
+            "Archived" => new == "Open",
+            _ => false,
+        }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn stable_and_private() {
+        let mut x = json!({"kind":"error","tags":{"secret":"no","public":"bearer dummy"},"stray":1,"exception":{"frames":[{"module":"a","function":"f","file":"C:\\tmp\\a.cpp","line":2}]}});
+        sanitize(&mut x);
+        assert_eq!(x["tags"], json!({"public":"[redacted]"}));
+        assert!(x.get("stray").is_none());
+        assert_eq!(x["exception"]["frames"][0]["file"], "a.cpp");
+        let k = grouping(&x);
+        x["build_id"] = json!("new");
+        x["exception"]["frames"][0]["line"] = json!(7);
+        assert_eq!(k, grouping(&x));
+        x["exception"]["frames"][0]["function"] = json!("g");
+        assert_ne!(k, grouping(&x));
+    }
+}

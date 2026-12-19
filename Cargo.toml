@@ -6,3 +6,25 @@ version = "0.2.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/hutler/Shnir"
+[workspace.dependencies]
+anyhow="1"
+chrono="0.4"
+regex="1"
+sha2="0.10"
+serde_json="1"
+serde={version="1",features=["derive"]}
+jsonschema={version="0.46",default-features=false}
+sqlx={version="0.8",default-features=false,features=["runtime-tokio","sqlite"]}
+tokio={version="1",features=["full"]}
+uuid={version="1",features=["v4"]}
+clap={version="4",features=["derive","env"]}
+reqwest={version="0.12",default-features=false,features=["json","rustls-tls","stream"]}
+axum="0.8"
+axum-server={version="0.8",features=["tls-rustls-no-provider"]}
+rcgen="0.14"
+rustls={version="0.23",default-features=false,features=["std","tls12","ring"]}
+shnir-core={path="crates/shnir-core"}
+shnir-protocol={path="crates/shnir-protocol"}
+shnir-store={path="crates/shnir-store"}
+shnir-ops={path="crates/shnir-ops"}
+shnir-mcp={path="crates/shnir-mcp"}

@@ -1,0 +1,278 @@
+{
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      }
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "kind": {
+      "enum": [
+        "crash",
+        "error",
+        "warning",
+        "assert",
+        "ensure",
+        "hang",
+        "recovered",
+        "feedback",
+        "diagnostic"
+      ]
+    },
+    "severity": {
+      "enum": [
+        "info",
+        "warning",
+        "error",
+        "fatal"
+      ]
+    },
+    "environment": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      }
+    },
+    "build_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      }
+    },
+    "channel": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      }
+    },
+    "session_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      }
+    },
+    "component": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      }
+    },
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      }
+    },
+    "reason": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "exception": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "module": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "module": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "function": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "file": {
+                "type": "string",
+                "maxLength": 400
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rva": {
+                "type": "string",
+                "maxLength": 30
+              }
+            },
+            "required": []
+          },
+          "maxItems": 128
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "tags": {
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": {
+        "maxLength": 64
+      },
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 256
+      }
+    },
+    "breadcrumbs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "category": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          },
+          "action": {
+            "type": "string",
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "at",
+          "category",
+          "action"
+        ]
+      },
+      "maxItems": 128
+    },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          },
+          "kind": {
+            "enum": [
+              "minidump",
+              "log",
+              "screenshot"
+            ]
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "file_id",
+          "kind",
+          "size",
+          "sha256"
+        ]
+      },
+      "maxItems": 16
+    }
+  },
+  "required": [
+    "schema_version",
+    "event_id",
+    "occurred_at",
+    "kind",
+    "severity",
+    "environment"
+  ],
+  "if": {
+    "properties": {
+      "kind": {
+        "enum": [
+          "crash",
+          "error"
+        ]
+      }
+    }
+  },
+  "then": {
+    "anyOf": [
+      {
+        "required": [
+          "exception"
+        ]
+      },
+      {
+        "required": [
+          "reason"
+        ]
+      }
+    ]
+  }
+}

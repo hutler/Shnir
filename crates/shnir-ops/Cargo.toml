@@ -5,3 +5,12 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 [dependencies]
+chrono.workspace=true
+serde_json.workspace=true
+sqlx.workspace=true
+tokio.workspace=true
+shnir-core.workspace=true
+shnir-protocol.workspace=true
+shnir-store.workspace=true
+[dev-dependencies]
+tempfile="3"

@@ -1,1 +1,92 @@
 #![forbid(unsafe_code)]
+use anyhow::{Context, Result, ensure};
+use sha2::{Digest, Sha256};
+use sqlx::{
+    SqlitePool,
+    sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous},
+};
+use std::{
+    fs::{File, OpenOptions},
+    path::{Path, PathBuf},
+    time::Duration,
+};
+pub fn uid() -> String {
+    uuid::Uuid::new_v4().simple().to_string()
+}
+pub fn hash(b: impl AsRef<[u8]>) -> String {
+    format!("{:x}", Sha256::digest(b))
+}
+pub fn now() -> i64 {
+    chrono::Utc::now().timestamp()
+}
+pub fn free(dir: &Path) -> Result<u64> {
+    Ok(fs4::available_space(dir)?)
+}
+pub fn has_space(dir: &Path, n: u64) -> Result<bool> {
+    Ok(free(dir)?.saturating_sub(n) >= (2 << 30).max(fs4::total_space(dir)? / 20))
+}
+pub fn secret_file(p: &Path, b: &[u8]) -> Result<()> {
+    use std::io::Write;
+    let mut opts = OpenOptions::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut f = opts.write(true).create_new(true).open(p)?;
+    f.write_all(b)?;
+    f.sync_all()?;
+    Ok(())
+}
+pub struct Store {
+    pub db: SqlitePool,
+    pub root: PathBuf,
+    _lock: File,
+}
+impl Store {
+    pub async fn open(root: &Path) -> Result<Self> {
+        let lock = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .read(true)
+            .open(root.join("server.lock"))?;
+        lock.try_lock().context("Directory in use")?;
+        let opts = SqliteConnectOptions::new()
+            .filename(root.join("shnir.db"))
+            .create_if_missing(true)
+            .journal_mode(SqliteJournalMode::Wal)
+            .foreign_keys(true)
+            .synchronous(SqliteSynchronous::Full)
+            .busy_timeout(Duration::from_secs(8));
+        let db = SqlitePoolOptions::new()
+            .max_connections(6)
+            .connect_with(opts)
+            .await?;
+        let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+            .fetch_one(&db)
+            .await?;
+        ensure!(version <= 1, "newer database schema");
+        if version == 0 {
+            let mut tx = db.begin().await?;
+            sqlx::raw_sql(include_str!("schema.sql"))
+                .execute(&mut *tx)
+                .await?;
+            tx.commit().await?;
+        }
+        for dir in ["blobs", "staging"] {
+            let path = root.join(dir);
+            std::fs::create_dir_all(&path)?;
+            ensure!(path.symlink_metadata()?.is_dir(), "unsafe data directory");
+        }
+        Ok(Self {
+            db,
+            root: root.to_path_buf(),
+            _lock: lock,
+        })
+    }
+    pub async fn bootstrap(&self, token: &str) -> Result<()> {
+        sqlx::query("INSERT INTO keys(digest,actor,role,project,owner,raw,expires) VALUES(?,'admin','admin','','',0,0)").bind(hash(token)).execute(&self.db).await?;
+        Ok(())
+    }
+}

@@ -1,0 +1,66 @@
+{
+  "type": "object",
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      }
+    },
+    "receipt_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      }
+    },
+    "state": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      }
+    },
+    "pending_files": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+        "not": {
+          "enum": [
+            ".",
+            ".."
+          ]
+        }
+      },
+      "maxItems": 16
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      }
+    }
+  },
+  "required": [
+    "event_id",
+    "receipt_id",
+    "state",
+    "pending_files",
+    "request_id"
+  ]
+}
