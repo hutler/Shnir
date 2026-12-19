@@ -1,0 +1,21 @@
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+*.db
+.beads-credential-key
+.beads/proxieddb/
+*.gate.lock*
+/target/
+/dist/
+/.shnir/
+*.db-*
+*.pem
+*.token
+*.key
+*.dmp
+*.pdb
+.env*
+node_modules/
+web/dist/
+playwright-report/
+test-results/

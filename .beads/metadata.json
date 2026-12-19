@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "Shnir",
+  "project_id": "54316237-bcbe-4b69-9a97-3c64f9778b25"
+}
