@@ -685,5 +685,183 @@
         "breadcrumbs"
       ]
     }
+  },
+  {
+    "name": "get_build",
+    "since": 1,
+    "description": "Read immutable package, sources, CI attempt and symbol availability",
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "build_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "project_id",
+        "build_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "build_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "modules": {
+          "type": "array"
+        },
+        "sources": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "project_id",
+        "build_id",
+        "modules",
+        "sources"
+      ]
+    }
+  },
+  {
+    "name": "get_stacktrace",
+    "since": 1,
+    "description": "Explain Win64 frames, evidence quality and missing symbols for an event",
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "project_id",
+        "event_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "status": {
+          "type": "string"
+        },
+        "frames": {
+          "type": "array"
+        },
+        "modules": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "project_id",
+        "event_id",
+        "status",
+        "frames",
+        "modules"
+      ]
+    }
   }
 ]

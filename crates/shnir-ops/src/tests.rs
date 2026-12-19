@@ -217,3 +217,108 @@ async fn rotation_and_migration_guard() {
     drop(app);
     assert!(Store::open(dir.path()).await.is_err());
 }
+
+#[tokio::test]
+async fn immutable_manifests_and_attempt_history() {
+    let (_dir, app, sender) = rig().await;
+    let publisher = Actor {
+        role: "publisher".into(),
+        ..sender
+    };
+    let mut m = json!({"project_id":"tide","schema_version":1,"build_id":"build-1","release":"1.0","platform":"windows-x64",
+        "ci":{"provider":"smelter","instance":"ci","project":"tide","run_id":"r1","attempt_id":"a1"},
+        "package":{"name":"game.exe","size":12,"sha256":"a".repeat(64)},
+        "modules":[{"name":"game.exe","pdb_guid":"a".repeat(32),"pdb_age":1}],
+        "sources":[{"kind":"lode","root":"assets","depot":"tide","instance":"local","revision":45}]});
+    assert_eq!(
+        app.register(&publisher, "other", m.clone())
+            .await
+            .unwrap_err()
+            .0,
+        404
+    );
+    assert_eq!(
+        app.register(&publisher, "tide", m.clone()).await.unwrap()["created"],
+        true
+    );
+    assert_eq!(
+        app.register(&publisher, "tide", m.clone()).await.unwrap()["created"],
+        false
+    );
+    m["package"]["sha256"] = json!("b".repeat(64));
+    assert_eq!(
+        app.register(&publisher, "tide", m.clone())
+            .await
+            .unwrap_err()
+            .0,
+        409
+    );
+    m["build_id"] = json!("build-2");
+    m["modules"][0]["pdb_age"] = json!(2);
+    assert_eq!(
+        app.register(&publisher, "tide", m.clone())
+            .await
+            .unwrap_err()
+            .0,
+        409
+    );
+    m["ci"]["attempt_id"] = json!("a2");
+    m["previous"] = json!("build-1");
+    app.register(&publisher, "tide", m.clone()).await.unwrap();
+    for b in ["build-1", "build-2"] {
+        app.channel(&publisher, "tide", &json!({"channel":"qa","build_id":b}))
+            .await
+            .unwrap();
+    }
+    let old = app.build_info("tide", "build-1").await.unwrap();
+    let new = app.build_info("tide", "build-2").await.unwrap();
+    assert_eq!(old["package"]["sha256"], "a".repeat(64));
+    assert_eq!(old["ci"]["attempt_id"], "a1");
+    assert_eq!(new["ci"]["attempt_id"], "a2");
+    assert_eq!(old["has_lode"], true);
+    assert_ne!(old["modules"][0]["debug_id"], new["modules"][0]["debug_id"]);
+    assert_eq!(old["assignments"][0]["seq"], 1);
+    assert_eq!(new["assignments"][0]["seq"], 2);
+    assert!(old["channel"].is_null());
+    assert!(app.build_info("other", "build-1").await.is_err());
+    m["ci"]["url"] = json!("https://example.invalid");
+    assert_eq!(
+        app.register(&publisher, "tide", m).await.unwrap_err().0,
+        400
+    );
+}
+
+#[tokio::test]
+async fn damaged_or_unsupported_dump_does_not_block_events() {
+    let (dir, app, sender) = rig().await;
+    let mut event = sample("damaged", now());
+    event["attachments"] =
+        json!([{"file_id":"dump","kind":"minidump","sha256":hash("MDMP"),"size":4}]);
+    app.receive(&sender, "tide", event).await.unwrap();
+    let path = dir.path().join("broken");
+    std::fs::write(&path, b"MDMP").unwrap();
+    app.put("tide", "damaged", "dump", &path).await.unwrap();
+    app.work(now()).await.unwrap();
+    let tr = app.trace("tide", "damaged").await.unwrap();
+    let expected = if cfg!(all(
+        target_os = "windows",
+        target_arch = "x86_64",
+        target_env = "msvc"
+    )) {
+        "invalid_dump"
+    } else {
+        "unsupported_platform"
+    };
+    assert_eq!(tr["status"], expected, "{tr}");
+    app.receive(&sender, "tide", sample("next", now()))
+        .await
+        .unwrap();
+    app.work(now()).await.unwrap();
+    assert_eq!(
+        scalar::<_, String>("SELECT state FROM events WHERE id='next'")
+            .fetch_one(app.db())
+            .await
+            .unwrap(),
+        "complete"
+    );
+}

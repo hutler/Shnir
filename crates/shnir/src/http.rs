@@ -159,6 +159,41 @@ async fn dispatch(s: &Server, r: Request) -> Result<Response> {
             .await?;
         return Ok(cookie(answer(200, json!({"ok":true})), "", 0));
     }
+    if let ["projects", p, "builds", b, "modules"] = segments
+        && method == "POST"
+    {
+        app.check(&a, p, "publish").await?;
+        let _slot = app
+            .uploads
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| Fault(429, "busy"))?;
+        let size = header(h, "content-length")
+            .parse::<u64>()
+            .map_err(|_| BAD)?;
+        if size == 0 || size > 1u64 << 32 {
+            return Err(Fault(413, "too_large"));
+        }
+        if !shnir_store::has_space(&app.store.root, size).unwrap_or(false) {
+            return Err(Fault(507, "storage_full"));
+        }
+        let tmp = app.store.root.join("staging").join(uid());
+        let outcome = match tokio::time::timeout(
+            Duration::from_secs(120),
+            stream(body, &tmp, size, header(h, "x-content-sha256")),
+        )
+        .await
+        {
+            Ok(Ok(())) => {
+                app.symbol(&a, p, b, &tmp, header(h, "x-content-sha256"))
+                    .await
+            }
+            Ok(Err(e)) => Err(e),
+            Err(_) => Err(Fault(408, "timeout")),
+        };
+        let _ = tokio::fs::remove_file(tmp).await;
+        return Ok(Json(outcome?).into_response());
+    }
     if let ["projects", p, "events", id, "attachments", fid] = segments {
         if method == "GET" {
             let file = app.download(&a, p, id, fid).await?;
@@ -174,7 +209,33 @@ async fn dispatch(s: &Server, r: Request) -> Result<Response> {
                 .into_response());
         }
         if method == "PUT" {
-            app.check(&a, p, "ingest").await?;
+            app.check(
+                &a,
+                p,
+                if a.role == "publisher" {
+                    "publish"
+                } else {
+                    "ingest"
+                },
+            )
+            .await?;
+            let trust: String =
+                sqlx::query_scalar("SELECT trust FROM events WHERE project=? AND id=?")
+                    .bind(p)
+                    .bind(id)
+                    .fetch_optional(app.db())
+                    .await?
+                    .ok_or(MISSING)?;
+            app.check(
+                &a,
+                p,
+                if trust == "trusted" {
+                    "publish"
+                } else {
+                    "ingest"
+                },
+            )
+            .await?;
             let _slot = app
                 .uploads
                 .clone()
@@ -221,6 +282,20 @@ async fn dispatch(s: &Server, r: Request) -> Result<Response> {
         v["project_id"] = json!(p);
     }
     let value = match (method, segments) {
+        ("POST", ["projects", p, "builds"]) => app.register(&a, p, v).await?,
+        ("POST", ["projects", p, "channels"]) => app.channel(&a, p, &v).await?,
+        ("POST", ["projects", p, "imports", "smelter"]) => {
+            let (code, out) = app.import_report(&a, p, v).await?;
+            return Ok(answer(code, out));
+        }
+        ("GET", ["projects", _, "builds", b]) => {
+            v["build_id"] = json!(b);
+            app.op(&a, "get_build", v).await?
+        }
+        ("GET", ["projects", _, "events", e, "stacktrace"]) => {
+            v["event_id"] = json!(e);
+            app.op(&a, "get_stacktrace", v).await?
+        }
         ("GET", ["access"]) => a.access(),
         ("GET", ["capabilities"]) => app.op(&a, "capabilities", v).await?,
         ("GET", ["projects"]) => app.op(&a, "list_projects", v).await?,

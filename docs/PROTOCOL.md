@@ -15,6 +15,9 @@ JSON UTF-8. Время RFC 3339 UTC. ID — непрозрачные непус�
 | GET /access, GET /capabilities, GET /projects | whoami, capabilities, projects list | Собственный контекст |
 | POST /projects, POST P/credentials, DELETE P/credentials/{id} | projects create, token issue, token revoke | admin. Секрет только в защищённый файл |
 | POST P/builds, POST P/builds/{id}/modules | builds register, symbols upload | publisher |
+| POST P/channels | builds assign | publisher |
+| POST P/imports/smelter | import smelter | publisher, проверенный локальный [экспорт](TIDE.md) |
+| GET P/builds/{id}, GET P/events/{event}/stacktrace | builds show, stacktrace | read, в MCP get_build и get_stacktrace |
 | POST P/events, PUT P/events/{event_id}/attachments/{file_id} | send, upload | ingest |
 | POST P/sessions, POST P/intervals | sessions send, intervals send | ingest |
 | GET P/issues, GET P/issues/{id}, GET P/events/{id} | issues list, issues show, events show | reader или agent.read, агент получает проекцию |

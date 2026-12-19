@@ -27,3 +27,20 @@ jobs:
       - if: runner.os == 'Windows'
         run: pwsh -NoProfile -File tests/win64/probe.ps1
       - run: node tests/e2e.mjs
+      - name: Fetch pinned Smelter 1.0.6
+        if: runner.os == 'Windows'
+        uses: actions/checkout@v4
+        with:
+          repository: hutler/UmpaLumpaCDCI
+          ref: 07dbdd9e70b7c878449f2b42f512ecac442b3bee
+          persist-credentials: false
+          path: target/pilot
+      - name: Build Smelter and capture two Tide crashes
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          npm --prefix target/pilot/web ci
+          npm --prefix target/pilot/web run build
+          cargo build --locked --workspace --manifest-path target/pilot/Cargo.toml
+          node tests/tide.mjs
+          node tests/pilot.mjs

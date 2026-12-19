@@ -66,6 +66,17 @@
     } catch (e) { error = message(e); }
     finally { pending = false; }
   }
+  let queued = $state(false);
+  async function reprocess() {
+    if (!event || !canWrite || saving) return;
+    saving = true;
+    saveError = '';
+    try {
+      await client.request(base + '/events/' + pathPart(event.event_id) + '/reprocess', 'POST');
+      queued = true;
+    } catch (e) { saveError = message(e); }
+    finally { saving = false; }
+  }
   async function save() {
     if (!details || !canWrite || saving) return;
     saving = true;
@@ -127,16 +138,56 @@
       {#if event}
         <section class="panel box">
           <h2><Icon name="stack"/> Stack trace</h2>
+          {#if event.trace}
+            {@const trace = event.trace}
+            <p><b>{trace.status}</b> · Analysis {trace.version} · {trace.reason.replaceAll('_',' ')}</p>
+            {#if trace.recommendation !== 'none'}<p>{trace.recommendation.replaceAll('_',' ')}</p>{/if}
+            {#if trace.stack_complete === false}<small>Unwind incomplete</small>{/if}
+            {#if canWrite}
+              {#if queued}<button onclick={() => { queued = false; load(); }}>Refresh analysis</button>
+              {:else}<button disabled={saving} onclick={reprocess}>Reprocess event</button>{/if}
+            {/if}
+          {/if}
           {#each event.exception?.frames ?? [] as frame, idx}
             <div class="frame">
               <small>#{idx}</small>
               <div><code>{frame.function || frame.module || 'Unknown function'}</code>
-                <small>{frame.file || frame.module || event.exception?.module || 'Unknown file'}{frame.line ? ':'+frame.line : ''} {frame.rva || ''}</small>
+                <small>{frame.file || frame.module || event.exception?.module || 'Unknown file'}{frame.line ? ':'+frame.line : ''} {frame.rva != null ? '· RVA 0x' + Number(frame.rva).toString(16) : ''}</small>
+                <small>{frame.project ? 'Project · ' : ''}{frame.quality || ''}</small>
               </div>
             </div>
           {:else}<p>No frames in this report.</p>{/each}
         </section>
         <section class="panel box">
+          {#if event.trace?.modules.length}
+            <details><summary>Loaded modules ({event.trace.modules.length})</summary>
+              {#each event.trace.modules as m}
+                <p>{m.module} <small>{m.debug_id || 'No debug ID'}</small></p>
+              {/each}
+            </details>
+          {/if}
+          {#if event.build}
+            {@const build = event.build}
+            <h2>Build provenance</h2>
+            <dl>
+              <dt>Release</dt><dd>{build.release} · {build.platform}</dd>
+              {#if build.ci}
+                <dt>Run</dt><dd>{#if build.run_url}<a href={build.run_url} rel="noreferrer" target="_blank">{build.ci.run_id}</a>{:else}{build.ci.run_id}{/if}</dd>
+                <dt>Attempt</dt><dd>{build.ci.attempt_id}</dd>
+              {/if}
+              {#if build.package}
+                <dt>Package</dt><dd>{build.package.name} · {build.package.size} bytes</dd>
+                <dt>SHA-256</dt><dd><code>{build.package.sha256}</code></dd>
+              {/if}
+              <dt>Channel</dt><dd>{build.channel || 'No recorded assignment'}</dd>
+              {#each build.sources as source}
+                <dt>{source.kind} · {source.root}</dt><dd>{source.commit ?? source.depot + ' @ ' + source.revision}</dd>
+              {:else}<dt>Source</dt><dd>No pinned revision</dd>{/each}
+              {#each build.modules as m}
+                <dt>{m.name}</dt><dd>{m.image ? 'Image verified' : 'Missing image'} · {m.pdb ? 'PDB verified' : 'Missing PDB'}<small>{m.debug_id}</small></dd>
+              {/each}
+            </dl>
+          {/if}
           <h2>Breadcrumbs</h2>
           {#each event.breadcrumbs ?? [] as item}
             <div class="entry"><time datetime={item.at}>{time(item.at)} UTC</time><b>{item.category}</b> {item.action}</div>

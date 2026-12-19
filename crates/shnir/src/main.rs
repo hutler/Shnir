@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 mod http;
+mod smelter;
 use anyhow::{Context, Result, bail, ensure};
 use clap::{Parser, Subcommand};
 use reqwest::{Client, Method};
@@ -41,6 +42,22 @@ enum Command {
         #[arg(long, default_value_t = 10240)]
         quota_mib: i64,
     },
+    Builds {
+        #[command(subcommand)]
+        action: Builds,
+    },
+    Symbols {
+        #[command(subcommand)]
+        action: Symbols,
+    },
+    Import {
+        #[command(subcommand)]
+        action: Import,
+    },
+    Stacktrace {
+        project: String,
+        event: String,
+    },
     Whoami,
     Capabilities,
     Mcp,
@@ -81,6 +98,46 @@ enum Command {
     },
     Stats {
         project: String,
+    },
+}
+#[derive(Subcommand)]
+enum Builds {
+    Register {
+        project: String,
+        file: PathBuf,
+    },
+    Show {
+        project: String,
+        build: String,
+    },
+    Assign {
+        project: String,
+        build: String,
+        channel: String,
+    },
+}
+#[derive(Subcommand)]
+enum Symbols {
+    Upload {
+        project: String,
+        build: String,
+        file: PathBuf,
+    },
+    Inspect {
+        file: PathBuf,
+    },
+}
+#[derive(Subcommand)]
+enum Import {
+    Smelter {
+        project: String,
+        dir: PathBuf,
+        #[arg(long)]
+        instance: String,
+        #[arg(long)]
+        ci_project: Option<String>,
+        #[arg(long)]
+        source_commit: Option<String>,
     },
 }
 #[derive(Subcommand)]
@@ -337,6 +394,9 @@ async fn run(c: Cli) -> Result<Option<V>> {
     use Command::*;
     let root = &c.data_dir;
     match c.cmd {
+        Symbols {
+            action: self::Symbols::Inspect { ref file },
+        } => return Ok(Some(shnir_win::identity(file))),
         Init => return Ok(Some(init(root).await?)),
         Serve {
             listen,
@@ -353,6 +413,53 @@ async fn run(c: Cli) -> Result<Option<V>> {
     let post = |s: &str| r.request(Method::POST, s);
     let mut save = None;
     let request = match c.cmd {
+        Builds { action } => match action {
+            self::Builds::Register { project, file } => {
+                post(&format!("/projects/{project}/builds")).json(&read(&file)?)
+            }
+            self::Builds::Show { project, build } => {
+                get(&format!("/projects/{project}/builds/{build}"))
+            }
+            self::Builds::Assign {
+                project,
+                build,
+                channel,
+            } => post(&format!("/projects/{project}/channels"))
+                .json(&json!({"channel":channel,"build_id":build})),
+        },
+        Symbols {
+            action:
+                self::Symbols::Upload {
+                    project,
+                    build,
+                    file,
+                },
+        } => return Ok(Some(smelter::upload(&r, &project, &build, &file).await?)),
+        Import {
+            action:
+                self::Import::Smelter {
+                    project,
+                    dir,
+                    instance,
+                    ci_project,
+                    source_commit,
+                },
+        } => {
+            return Ok(Some(
+                smelter::import(
+                    &r,
+                    &project,
+                    &dir,
+                    &instance,
+                    ci_project.as_deref().unwrap_or(&project),
+                    source_commit,
+                )
+                .await?,
+            ));
+        }
+        Stacktrace { project, event } => {
+            get(&format!("/projects/{project}/events/{event}/stacktrace"))
+        }
         Mcp => {
             r.mcp().await?;
             return Ok(None);

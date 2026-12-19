@@ -49,7 +49,7 @@ impl App {
             .bind(fid)
             .execute(&mut *tx)
             .await?;
-        q("INSERT OR IGNORE INTO jobs(project,id) VALUES(?,?)")
+        q("INSERT INTO jobs(project,id) VALUES(?,?) ON CONFLICT(project,id) DO UPDATE SET lease=NULL,until=0,tries=0")
             .bind(p)
             .bind(id)
             .execute(&mut *tx)
@@ -92,6 +92,7 @@ impl App {
         }
         let count:i64=scalar("SELECT count(*) FROM events e WHERE payload IS NOT NULL AND accepted<=?-2592000 AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.project=e.project AND j.id=e.id)").bind(t).fetch_one(&mut *tx).await?;
         if !dry {
+            q("DELETE FROM traces WHERE EXISTS(SELECT 1 FROM events e WHERE e.project=traces.project AND e.id=traces.id AND e.accepted<=?-2592000 AND NOT EXISTS(SELECT 1 FROM jobs WHERE jobs.project=e.project AND jobs.id=e.id))").bind(t).execute(&mut *tx).await?;
             q("UPDATE events SET payload=NULL,state='expired' WHERE accepted<=?-2592000 AND NOT EXISTS(SELECT 1 FROM jobs WHERE jobs.project=events.project AND jobs.id=events.id)").bind(t).execute(&mut *tx).await?;
             q("DELETE FROM events WHERE accepted<=?-7776000 AND payload IS NULL")
                 .bind(t)

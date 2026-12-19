@@ -1894,11 +1894,12 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "shnir"
-version = "0.2.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "axum",
  "axum-server",
+ "chrono",
  "clap",
  "futures-util",
  "rcgen",
@@ -1910,6 +1911,7 @@ dependencies = [
  "shnir-ops",
  "shnir-protocol",
  "shnir-store",
+ "shnir-win",
  "sqlx",
  "tokio",
  "tokio-util",
@@ -1918,7 +1920,7 @@ dependencies = [
 
 [[package]]
 name = "shnir-core"
-version = "0.2.0"
+version = "0.4.0"
 dependencies = [
  "regex",
  "serde_json",
@@ -1927,7 +1929,7 @@ dependencies = [
 
 [[package]]
 name = "shnir-mcp"
-version = "0.2.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "serde_json",
@@ -1936,13 +1938,14 @@ dependencies = [
 
 [[package]]
 name = "shnir-ops"
-version = "0.2.0"
+version = "0.4.0"
 dependencies = [
  "chrono",
  "serde_json",
  "shnir-core",
  "shnir-protocol",
  "shnir-store",
+ "shnir-win",
  "sqlx",
  "tempfile",
  "tokio",
@@ -1950,7 +1953,7 @@ dependencies = [
 
 [[package]]
 name = "shnir-protocol"
-version = "0.2.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1961,7 +1964,7 @@ dependencies = [
 
 [[package]]
 name = "shnir-store"
-version = "0.2.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1969,6 +1972,15 @@ dependencies = [
  "sha2",
  "sqlx",
  "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "shnir-win"
+version = "0.4.0"
+dependencies = [
+ "cc",
+ "serde_json",
  "uuid",
 ]
 

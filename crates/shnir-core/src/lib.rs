@@ -119,6 +119,9 @@ pub fn grouping(v: &V) -> (String, &'static str) {
     let mut raw = vec![];
     if let Some(a) = e["frames"].as_array() {
         for f in a {
+            if f["project"] == false {
+                continue;
+            }
             let m = f["module"].as_str().unwrap_or_default();
             if ["ntdll.dll", "kernel32.dll", "kernelbase.dll", "libc.so.6"]
                 .contains(&m.to_ascii_lowercase().as_str())
@@ -130,7 +133,7 @@ pub fn grouping(v: &V) -> (String, &'static str) {
                     symbols.push(json!([m, fun]));
                 }
             } else if !f["rva"].is_null() && raw.len() < 5 {
-                raw.push(json!([m, f["rva"]]));
+                raw.push(json!([m, f["debug_id"], f["rva"]]));
             }
         }
     }

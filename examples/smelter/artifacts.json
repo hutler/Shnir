@@ -1,0 +1,26 @@
+[
+  {
+    "attempt_id": "31435401-6cd6-42c4-a440-2f4a9420d863",
+    "job_id": "086dab33-89da-40f4-b41c-d17c6907e26d",
+    "path": "crash.dmp",
+    "run_id": "85e08300-c231-4021-9d1a-1aa6db3c520a",
+    "sha256": "73ae42cc334743422397dc8e1ca95f6f731a9641718752f3d8cc14a8def9c0d4",
+    "size": 55795
+  },
+  {
+    "attempt_id": "31435401-6cd6-42c4-a440-2f4a9420d863",
+    "job_id": "086dab33-89da-40f4-b41c-d17c6907e26d",
+    "path": "game.jsonl",
+    "run_id": "85e08300-c231-4021-9d1a-1aa6db3c520a",
+    "sha256": "ee69f1edb6a2b4309e8973509fd0ef66609f27026c9a8afa2f6f53121474673f",
+    "size": 502
+  },
+  {
+    "attempt_id": "31435401-6cd6-42c4-a440-2f4a9420d863",
+    "job_id": "086dab33-89da-40f4-b41c-d17c6907e26d",
+    "path": "scene.exe",
+    "run_id": "85e08300-c231-4021-9d1a-1aa6db3c520a",
+    "sha256": "cbbed355f37fba28d708f6feff614249fc30b0c94fe81324a58d4dbff225e939",
+    "size": 97792
+  }
+]

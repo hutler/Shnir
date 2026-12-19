@@ -1,0 +1,23 @@
+{
+  "run_id": "85e08300-c231-4021-9d1a-1aa6db3c520a",
+  "attempt_id": "31435401-6cd6-42c4-a440-2f4a9420d863",
+  "job_id": "086dab33-89da-40f4-b41c-d17c6907e26d",
+  "build": {
+    "engine": "Tide 1.0",
+    "sha256": "cbbed355f37fba28d708f6feff614249fc30b0c94fe81324a58d4dbff225e939",
+    "size": 97792,
+    "package": "scene.exe"
+  },
+  "dump": {
+    "path": "crash.dmp",
+    "sha256": "73ae42cc334743422397dc8e1ca95f6f731a9641718752f3d8cc14a8def9c0d4",
+    "size": 55795
+  },
+  "result": {
+    "max_bytes": 33554432,
+    "max_diff": 0.001,
+    "max_frame_ms": null,
+    "status": "crash"
+  },
+  "verdict": "failed"
+}

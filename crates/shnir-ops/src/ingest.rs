@@ -25,7 +25,7 @@ fn meta(v: &V) -> Result<()> {
 impl App {
     pub async fn receive(&self, a: &Actor, p: &str, mut v: V) -> Result<(u16, V)> {
         self.check(a, p, "ingest").await?;
-        let result = self.accept(a, p, &mut v).await;
+        let result = self.accept(a, p, &mut v, false).await;
         if let Err(f) = &result {
             self.rejected(p, f.1).await;
         }
@@ -38,7 +38,24 @@ impl App {
             eprintln!("Event refused ({reason}), counter unavailable");
         }
     }
-    async fn accept(&self, a: &Actor, p: &str, v: &mut V) -> Result<(u16, V)> {
+    pub async fn import_report(&self, a: &Actor, p: &str, mut v: V) -> Result<(u16, V)> {
+        self.check(a, p, "publish").await?;
+        let b = req(&v, "build_id")?;
+        let build = self.build_info(p, b).await?;
+        if build["ci"]["provider"] != "smelter"
+            || build["report_sha256"].is_null()
+            || build["report_sha256"] != v["tags"]["report_sha256"]
+            || build["dump_sha256"] != v["attachments"][0]["sha256"]
+            || v["event_id"] != format!("sm-{b}")
+        {
+            return Err(BAD);
+        }
+        let result = self.accept(a, p, &mut v, true).await?;
+        self.audit(a, "import_smelter", p, req(&v, "event_id")?)
+            .await?;
+        Ok(result)
+    }
+    async fn accept(&self, a: &Actor, p: &str, v: &mut V, trusted: bool) -> Result<(u16, V)> {
         if v["schema_version"] != 1 {
             return Err(Fault(422, "unsupported_version"));
         }
@@ -52,7 +69,11 @@ impl App {
             .map_err(|_| BAD)?
             .to_utc()
             .to_rfc3339_opts(SecondsFormat::Millis, true);
-        let checksum = hash(v.to_string());
+        let checksum = if trusted {
+            hash(format!("trusted|{v}"))
+        } else {
+            hash(v.to_string())
+        };
         let mut tx = self.db().begin_with("BEGIN IMMEDIATE").await?;
         let existing = q("SELECT receipt,checksum,state FROM events WHERE project=? AND id=?")
             .bind(p)
@@ -81,7 +102,7 @@ impl App {
                 return Err(Fault(429, "project_quota"));
             }
             let receipt = uid();
-            q("INSERT INTO events(project,id,receipt,checksum,accepted,occurred,payload,state,trust) VALUES(?,?,?,?,?,?,?,'queued','client')").bind(p).bind(id).bind(&receipt).bind(&checksum).bind(now()).bind(time).bind(v.to_string()).execute(&mut *tx).await?;
+            q("INSERT INTO events(project,id,receipt,checksum,accepted,occurred,payload,state,trust) VALUES(?,?,?,?,?,?,?,'queued',?)").bind(p).bind(id).bind(&receipt).bind(&checksum).bind(now()).bind(time).bind(v.to_string()).bind(if trusted{"trusted"}else{"client"}).execute(&mut *tx).await?;
             q("INSERT INTO jobs(project,id) VALUES(?,?)")
                 .bind(p)
                 .bind(id)
@@ -144,7 +165,11 @@ impl App {
             .bind(id)
             .fetch_one(self.db())
             .await?;
-        let v: V = serde_json::from_str(r.get("payload")).map_err(|_| BAD)?;
+        let mut v: V = serde_json::from_str(r.get("payload")).map_err(|_| BAD)?;
+        let trace = self.diagnose(p, id, &v).await?;
+        if let Some(tr) = &trace {
+            diagnostics::enrich(&mut v, tr);
+        }
         let time: &str = r.get("occurred");
         let (fp, _) = grouping(&v);
         let mut tx = self.db().begin_with("BEGIN IMMEDIATE").await?;
@@ -159,7 +184,33 @@ impl App {
         if n == 0 {
             return Err(BAD);
         }
-        let issue = if let Some(existing) = r.get::<Option<String>, _>("issue") {
+        let mut existing = r.get::<Option<String>, _>("issue");
+        if let Some(tr) = &trace {
+            let s = tr.to_string();
+            q("INSERT INTO traces VALUES(?,?,1,?,?) ON CONFLICT(project,id) DO UPDATE SET original=CASE WHEN json_extract(original,'$.status')='dump_pending' THEN excluded.current ELSE original END,current=excluded.current,version=version+1 WHERE current!=excluded.current").bind(p).bind(id).bind(&s).bind(&s).execute(&mut *tx).await?;
+            if let Some(old) = &existing {
+                let row = q("SELECT count,fingerprint FROM issues WHERE project=? AND id=?")
+                    .bind(p)
+                    .bind(old)
+                    .fetch_one(&mut *tx)
+                    .await?;
+                if row.get::<&str, _>("fingerprint") != fp {
+                    let target: Option<String> =
+                        scalar("SELECT id FROM issues WHERE project=? AND fingerprint=?")
+                            .bind(p)
+                            .bind(&fp)
+                            .fetch_optional(&mut *tx)
+                            .await?;
+                    if row.get::<i64, _>("count") == 1 && target.is_none() {
+                        q("UPDATE issues SET fingerprint=?,title=?,revision=revision+1 WHERE project=? AND id=?").bind(&fp).bind(title(&v)).bind(p).bind(old).execute(&mut *tx).await?;
+                    } else {
+                        q("UPDATE issues SET count=count-1,revision=revision+1,first_seen=coalesce((SELECT min(occurred) FROM events WHERE project=? AND issue=? AND id!=?),first_seen),last_seen=coalesce((SELECT max(occurred) FROM events WHERE project=? AND issue=? AND id!=?),last_seen) WHERE project=? AND id=?").bind(p).bind(old).bind(id).bind(p).bind(old).bind(id).bind(p).bind(old).execute(&mut *tx).await?;
+                        existing = None;
+                    }
+                }
+            }
+        }
+        let issue = if let Some(existing) = existing {
             existing
         } else {
             let row=q("INSERT INTO issues VALUES(?,?,?,?,?,?,?,?,1,'New','',1,NULL,NULL) ON CONFLICT(project,fingerprint) DO UPDATE SET count=count+1,first_seen=min(first_seen,excluded.first_seen),last_seen=max(last_seen,excluded.last_seen),revision=revision+1 RETURNING *").bind(p).bind(uid()).bind(fp).bind(title(&v)).bind(v["kind"].as_str()).bind(v["severity"].as_str()).bind(time).bind(time).fetch_one(&mut *tx).await?;
@@ -185,6 +236,18 @@ impl App {
             issue
         };
         q("UPDATE events SET issue=?,state=CASE WHEN EXISTS(SELECT 1 FROM files WHERE project=? AND id=? AND state!='available') THEN 'partial' ELSE 'complete' END WHERE project=? AND id=?").bind(issue).bind(p).bind(id).bind(p).bind(id).execute(&mut *tx).await?;
+        if let Some(prev) = r.get::<Option<&str>, _>("issue") {
+            q("DELETE FROM issues WHERE project=? AND id=? AND count=0 AND NOT EXISTS(SELECT 1 FROM history WHERE project=? AND issue=?)").bind(p).bind(prev).bind(p).bind(prev).execute(&mut *tx).await?;
+        }
+        if let Some(tr) = &trace
+            && tr["status"] != "complete"
+        {
+            q("UPDATE events SET state='partial' WHERE project=? AND id=?")
+                .bind(p)
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
+        }
         q("UPDATE projects SET generation=generation+1 WHERE id=?")
             .bind(p)
             .execute(&mut *tx)

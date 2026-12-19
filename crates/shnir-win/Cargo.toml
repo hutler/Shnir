@@ -1,0 +1,14 @@
+[package]
+name = "shnir-win"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+[target.'cfg(all(target_os="windows",target_arch="x86_64",target_env="msvc"))'.dependencies]
+uuid.workspace = true
+
+[build-dependencies]
+cc = "1"

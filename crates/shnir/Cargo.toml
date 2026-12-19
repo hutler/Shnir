@@ -5,6 +5,8 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 [dependencies]
+chrono.workspace=true
+shnir-win={path="../shnir-win"}
 anyhow.workspace=true
 clap.workspace=true
 reqwest.workspace=true

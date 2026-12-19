@@ -42,6 +42,12 @@ pub fn id(s: &str) -> bool {
         && s.bytes()
             .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
 }
+pub fn build(v: &V) -> bool {
+    static CHECK: LazyLock<Validator> = LazyLock::new(|| {
+        validator(&serde_json::from_str(include_str!("../../../schemas/v1/build.json")).unwrap())
+    });
+    CHECK.is_valid(v)
+}
 pub fn event(v: &V) -> bool {
     static CHECK: LazyLock<Validator> = LazyLock::new(|| {
         validator(&serde_json::from_str(include_str!("../../../schemas/v1/event.json")).unwrap())

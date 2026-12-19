@@ -66,7 +66,7 @@ impl Store {
         let version: i64 = sqlx::query_scalar("PRAGMA user_version")
             .fetch_one(&db)
             .await?;
-        ensure!(version <= 1, "newer database schema");
+        ensure!(version <= 2, "newer database schema");
         if version == 0 {
             let mut tx = db.begin().await?;
             sqlx::raw_sql(include_str!("schema.sql"))
@@ -74,7 +74,14 @@ impl Store {
                 .await?;
             tx.commit().await?;
         }
-        for dir in ["blobs", "staging"] {
+        if version < 2 {
+            let mut tx = db.begin().await?;
+            sqlx::raw_sql(include_str!("diagnostics.sql"))
+                .execute(&mut *tx)
+                .await?;
+            tx.commit().await?;
+        }
+        for dir in ["blobs", "staging", "symbols"] {
             let path = root.join(dir);
             std::fs::create_dir_all(&path)?;
             ensure!(path.symlink_metadata()?.is_dir(), "unsafe data directory");

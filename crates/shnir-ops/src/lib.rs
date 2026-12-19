@@ -5,6 +5,8 @@ use shnir_protocol::{OPS, id};
 use shnir_store::{Store, hash, now, uid};
 use sqlx::{Row, SqlitePool, query as q, query_scalar as scalar, sqlite::SqliteRow as RowData};
 use std::sync::Arc;
+pub mod builds;
+pub mod diagnostics;
 pub mod files;
 pub mod ingest;
 pub mod read;

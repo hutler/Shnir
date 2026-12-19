@@ -26,7 +26,7 @@ __declspec(noinline) void crashSite() {
 int main() {
     volatile int variant = BUILD_VARIANT;
     __try {
-        if (variant == 1) crashSite();
+        if (variant != 0) crashSite();
     } __except (saveDump(GetExceptionInformation())) {
         return captured ? 0 : 1;
     }

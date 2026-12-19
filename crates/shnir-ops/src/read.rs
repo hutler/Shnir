@@ -41,6 +41,8 @@ impl App {
         let (start, limit, key) = page(&v, &seed)?;
         let i = v["issue_id"].as_str().unwrap_or("");
         let mut out = match name {
+            "get_build" => self.build_info(p, req(&v, "build_id")?).await?,
+            "get_stacktrace" => self.trace(p, req(&v, "event_id")?).await?,
             "whoami" => a.access(),
             "capabilities" => {
                 json!({"operations":OPS.iter().filter(|o|a.allow("read")||o["required_scopes"]==json!([])).map(|o|&o["name"]).collect::<Vec<_>>()})
@@ -56,7 +58,9 @@ impl App {
                 list(rows.iter().map(|r|json!({"project_id":r.get::<&str,_>("id"),"name":r.get::<&str,_>("name"),"archived":r.get::<bool,_>("archived")})).collect(),start,limit,&key)
             }
             "list_issues" => {
-                let mut b = QueryBuilder::<Sqlite>::new("SELECT * FROM issues i WHERE i.project=");
+                let mut b = QueryBuilder::<Sqlite>::new(
+                    "SELECT * FROM issues i WHERE i.count>0 AND i.project=",
+                );
                 b.push_bind(p);
                 for (k, col) in [("status", "status"), ("kind", "kind")] {
                     if let Some(s) = v[k].as_str() {
@@ -168,6 +172,18 @@ impl App {
                 )
                 .map_err(|_| BAD)?;
                 let source = r.get::<&str, _>("trust");
+                if data["kind"] != "feedback" {
+                    let tr = self.trace(p, &event_id).await?;
+                    if tr["version"] != 0 || data["kind"] == "crash" {
+                        diagnostics::enrich(&mut data, &tr);
+                        data["trace"] = tr;
+                    }
+                    if let Some(b) = data["build_id"].as_str()
+                        && let Ok(build) = self.build_info(p, b).await
+                    {
+                        data["build"] = build
+                    }
+                }
                 if a.role == "agent" && data["kind"] == "feedback" {
                     data["message"] = V::Null;
                     data["exception"] = V::Null;
@@ -205,7 +221,11 @@ impl App {
             return Err(Fault(413, "use_smaller_page"));
         }
         if a.role == "agent" {
-            self.audit(a, name, p, i).await?;
+            let subject = v["event_id"]
+                .as_str()
+                .or_else(|| v["build_id"].as_str())
+                .unwrap_or(i);
+            self.audit(a, name, p, subject).await?;
         }
         Ok(out)
     }
@@ -217,6 +237,30 @@ fn context(args: &V, v: &V, source: &str, start: usize, key: &str) -> Result<V> 
         "summary",
         json!({"kind":v["kind"],"type":v["exception"]["type"],"time":v["occurred_at"],"build_id":v["build_id"]}),
     )];
+    if let Some(status) = v["trace"]["status"].as_str() {
+        if v["trace"]["stack_complete"] == false {
+            missing.push("stack_incomplete")
+        }
+        if status != "complete" {
+            missing.push(v["trace"]["reason"].as_str().unwrap_or(status));
+        }
+        facts.push(("stack",json!({"version":v["trace"]["version"],"stack_complete":v["trace"]["stack_complete"],"status":status,"reason":v["trace"]["reason"],"recommendation":v["trace"]["recommendation"]})));
+    }
+    if !v["build"].is_null() {
+        let b = &v["build"];
+        facts.push(("build",json!({"ci":b["ci"],"package":b["package"],"sources":b["sources"],"channel":b["channel"],"run_url":b["run_url"]})));
+        if b["sources"].as_array().is_none_or(Vec::is_empty) {
+            missing.push("no_revision")
+        }
+        if b["has_lode"] == false {
+            missing.push("no_lode_revision")
+        }
+        if b["channel"].is_null() {
+            missing.push("no_channel")
+        }
+    } else if !v["build_id"].is_null() {
+        missing.push("build_unregistered")
+    }
     let frames = v["exception"]["frames"].as_array();
     if frames.is_none_or(Vec::is_empty) {
         missing.push("no_stack")
@@ -235,6 +279,9 @@ fn context(args: &V, v: &V, source: &str, start: usize, key: &str) -> Result<V> 
     }
     let snapshot = hash(format!("v1|{key}|{v}"));
     let mut out = json!({"schema_version":1,"snapshot_id":snapshot,"event_id":v["event_id"],"issue_id":args["issue_id"],"project_id":args["project_id"],"facts":[],"missing":missing,"truncated":false,"next_cursor":null,"next_operations":["get_issue","get_event"]});
+    if !v["trace"].is_null() {
+        out["next_operations"] = json!(["get_stacktrace", "get_build"])
+    }
     let mut used = out.to_string().len() + 90;
     let mut n = start;
     let mut per = [0; 2];

@@ -13,8 +13,17 @@ export type Diagnostic = EventSummary & {
   state: string; reason?: string; message?: string; channel?: string; session_id?: string;
   source?: string; grouping?: {version: number; basis: string}; issue_id?: string;
   tags?: Record<string, string>; kind: string;
+  build?: {
+    ci?: { instance:string; project:string; run_id:string; attempt_id:string };
+    package?: { name:string; size:number; sha256:string };
+    run_url?:string; channel?:string; release:string; platform:string;
+    sources: { kind:string; root:string; commit?:string; depot?:string; revision?:number }[];
+    modules: { name:string; debug_id:string; image?:string; pdb?:string }[];
+  };
+  trace?: { status:string; version:number; reason:string; recommendation:string; stack_complete?:boolean;
+    modules: {module:string; debug_id?:string; base?:string}[] };
   exception?: { type: string; message?: string; module?: string;
-    frames?: { module?: string; file?: string; line?: number; function?: string; rva?: string }[] };
+    frames?: { module?: string; file?: string; line?: number; function?: string; rva?: string | number; quality?:string; project?:boolean }[] };
   breadcrumbs?: { at: string; category: string; action: string }[];
   attachments?: { file_id: string; kind: string; size: number; state: string }[];
 };

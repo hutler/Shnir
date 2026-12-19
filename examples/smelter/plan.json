@@ -1,0 +1,18 @@
+{
+  "pipeline_id": "faaeedc2-43b1-4a0a-9979-07d1f6df2933",
+  "plan": {
+    "version": 1,
+    "config_hash": "d883de0ba38845006ea0240279c9c1f9b046397b03e3f1166abb9e312fa64423",
+    "sources": []
+  },
+  "runs": [
+    {
+      "pipeline_id": "faaeedc2-43b1-4a0a-9979-07d1f6df2933",
+      "run_id": "85e08300-c231-4021-9d1a-1aa6db3c520a",
+      "attempt_id": "31435401-6cd6-42c4-a440-2f4a9420d863",
+      "job_id": "086dab33-89da-40f4-b41c-d17c6907e26d",
+      "created_at": 1797712750006,
+      "status": "failed"
+    }
+  ]
+}
