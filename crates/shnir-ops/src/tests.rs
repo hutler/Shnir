@@ -127,7 +127,7 @@ async fn retention_keeps_totals_and_receipts() {
     let (_dir, mut app, s) = rig().await;
     let t = now();
     let mut event = sample("a", t);
-    event["attachments"] = json!([{"file_id":"f","kind":"log","size":1,"sha256":hash("a")}]);
+    event["attachments"] = json!([{"file_id":"f","kind":"minidump","size":1,"sha256":hash("a")}]);
     app.receive(&s, "tide", event.clone()).await.unwrap();
     app.work(t).await.unwrap();
     app.max_events = 1;
@@ -137,6 +137,16 @@ async fn retention_keeps_totals_and_receipts() {
     );
     let tmp = app.store.root.join("staging/test");
     std::fs::write(&tmp, "a").unwrap();
+    app.quota = 0;
+    assert_eq!(app.put("tide", "a", "f", &tmp).await.unwrap_err().0, 507);
+    assert_eq!(
+        scalar::<_, i64>("SELECT total FROM counters WHERE metric='rejected_project_quota'")
+            .fetch_one(app.db())
+            .await
+            .unwrap(),
+        1
+    );
+    app.quota = 1024;
     app.put("tide", "a", "f", &tmp).await.unwrap();
     app.work(t).await.unwrap();
     let later = t + 31 * 86400;

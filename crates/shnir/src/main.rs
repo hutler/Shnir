@@ -471,13 +471,22 @@ async fn main() -> std::process::ExitCode {
     }
     std::process::ExitCode::from(match v["error"]["code"].as_str() {
         None => 0,
-        Some("invalid_payload" | "too_large" | "unsupported_version") => 2,
+        Some(
+            "invalid_payload"
+            | "too_large"
+            | "unsupported_version"
+            | "hash_mismatch"
+            | "use_smaller_page",
+        ) => 2,
         Some("permission_denied" | "unauthenticated") => 3,
         Some("not_found") => 4,
         Some(
             "revision_conflict" | "idempotency_conflict" | "already_exists" | "cursor_expired",
         ) => 5,
-        Some("unavailable" | "rate_limited" | "storage_full") => 6,
+        Some(
+            "unavailable" | "rate_limited" | "storage_full" | "storage_error" | "project_quota"
+            | "busy" | "timeout",
+        ) => 6,
         _ => 1,
     })
 }

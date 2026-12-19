@@ -172,6 +172,8 @@ impl App {
                     data["message"] = V::Null;
                     data["exception"] = V::Null;
                     data["reason"] = V::Null;
+                    data["tags"] = json!({});
+                    data["breadcrumbs"] = json!([]);
                 }
                 let crumbs = data["breadcrumbs"].as_array().cloned().unwrap_or_default();
                 if name == "get_context" {

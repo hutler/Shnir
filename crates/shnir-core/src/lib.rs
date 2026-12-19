@@ -96,6 +96,10 @@ pub fn sanitize(v: &mut V) {
     }
 }
 pub fn title(v: &V) -> String {
+    // User comments must not surface in agent-visible titles or search results.
+    if v["kind"] == "feedback" {
+        return "User feedback".to_string();
+    }
     [
         &v["exception"]["type"],
         &v["message"],

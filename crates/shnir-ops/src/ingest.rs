@@ -25,15 +25,29 @@ fn meta(v: &V) -> Result<()> {
 impl App {
     pub async fn receive(&self, a: &Actor, p: &str, mut v: V) -> Result<(u16, V)> {
         self.check(a, p, "ingest").await?;
+        let result = self.accept(a, p, &mut v).await;
+        if let Err(f) = &result {
+            self.rejected(p, f.1).await;
+        }
+        result
+    }
+    pub async fn rejected(&self, p: &str, reason: &str) {
+        // A full disk may also prevent writing the counter. Never turn a refusal into a receipt.
+        if q("INSERT INTO counters VALUES(?,?,1) ON CONFLICT(project,metric) DO UPDATE SET total=total+1")
+            .bind(p).bind(format!("rejected_{reason}")).execute(self.db()).await.is_err(){
+            eprintln!("Event refused ({reason}), counter unavailable");
+        }
+    }
+    async fn accept(&self, a: &Actor, p: &str, v: &mut V) -> Result<(u16, V)> {
         if v["schema_version"] != 1 {
             return Err(Fault(422, "unsupported_version"));
         }
-        if !shnir_protocol::event(&v) {
+        if !shnir_protocol::event(v) {
             return Err(BAD);
         }
-        meta(&v)?;
-        sanitize(&mut v);
-        let id = req(&v, "event_id")?;
+        meta(v)?;
+        sanitize(v);
+        let id = req(v, "event_id")?;
         let time = DateTime::parse_from_rfc3339(v["occurred_at"].as_str().ok_or(BAD)?)
             .map_err(|_| BAD)?
             .to_utc()

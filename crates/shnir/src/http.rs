@@ -279,6 +279,10 @@ async fn dispatch(s: &Server, r: Request) -> Result<Response> {
             *tokens = (*tokens + last.elapsed().as_secs_f64() * 30.).min(60.);
             *last = std::time::Instant::now();
             if *tokens < 1. {
+                drop(map);
+                if a.project == *p {
+                    app.rejected(p, "rate_limited").await;
+                }
                 return Err(Fault(429, "rate_limited"));
             }
             *tokens -= 1.;
