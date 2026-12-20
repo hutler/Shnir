@@ -32,6 +32,7 @@ jobs:
       - run: node tests/e2e.mjs
       - run: node tests/agent-ops.mjs
       - run: node tests/unreal.mjs
+      - run: node tests/investigate.mjs
       - run: node tests/deploy.mjs
       - run: node tests/build-sdk.mjs
       - run: node tests/sdk.mjs

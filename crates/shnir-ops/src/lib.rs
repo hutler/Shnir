@@ -5,11 +5,14 @@ use shnir_protocol::{OPS, id};
 use shnir_store::{Store, hash, now, uid};
 use sqlx::{Row, SqlitePool, query as q, query_scalar as scalar, sqlite::SqliteRow as RowData};
 use std::sync::Arc;
+mod analysis;
 pub mod builds;
 pub mod diagnostics;
 pub mod files;
 pub mod ingest;
+mod investigation;
 pub mod read;
+mod releases;
 #[cfg(test)]
 mod tests;
 #[derive(Clone, Debug)]
@@ -73,6 +76,10 @@ impl App {
             return Err(UNAUTH);
         }
         Ok(Actor {
+            digest: r.get("digest"),
+            propose: r.get("propose"),
+            provider: r.get("provider"),
+            telemetry: r.get("telemetry"),
             actor: r.get("actor"),
             role: r.get("role"),
             project: r.get("project"),
@@ -100,7 +107,13 @@ impl App {
             .fetch_optional(self.db())
             .await?
             .ok_or(MISSING)?;
-        if !a.allow(scope) || archived && matches!(scope, "write" | "ingest" | "publish") {
+        if !a.allow(scope)
+            || archived
+                && matches!(
+                    scope,
+                    "write" | "ingest" | "publish" | "agent.propose" | "ai.ask"
+                )
+        {
             return Err(DENY);
         }
         Ok(())
@@ -113,6 +126,15 @@ impl App {
             role,
             "ingest" | "reader" | "operator" | "agent" | "publisher"
         ) {
+            return Err(BAD);
+        }
+        let propose = v["propose"] == true;
+        let telemetry = v["trusted_sessions"] == true;
+        let provider = v["provider"].as_str().unwrap_or("");
+        if (propose || !provider.is_empty()) && role != "agent"
+            || telemetry && role != "ingest"
+            || !matches!(provider, "" | "local" | "external")
+        {
             return Err(BAD);
         }
         let raw = v["raw"].as_bool().unwrap_or(false);
@@ -163,12 +185,23 @@ impl App {
             .bind(exp)
             .execute(&mut *tx)
             .await?;
+        q("UPDATE keys SET propose=?,provider=?,telemetry=? WHERE actor=?")
+            .bind(propose)
+            .bind(provider)
+            .bind(telemetry)
+            .bind(actor)
+            .execute(&mut *tx)
+            .await?;
         q("INSERT INTO audit(at,actor,action,subject,project,session,request) VALUES(?,?,?,?,?,?,?)").bind(now()).bind(&a.actor).bind(if v["rotate"]==true{"rotate_key"}else{"issue_key"}).bind(actor).bind(p).bind(&a.session).bind(&a.request).execute(&mut *tx).await?;
         tx.commit().await?;
         Ok(json!({"actor_id":actor,"token":token,"expires":exp}))
     }
 }
 pub struct Actor {
+    pub digest: String,
+    pub propose: bool,
+    pub provider: String,
+    pub telemetry: bool,
     pub actor: String,
     pub role: String,
     pub project: String,
@@ -181,6 +214,9 @@ pub struct Actor {
 impl Actor {
     pub fn allow(&self, s: &str) -> bool {
         match s {
+            "agent.propose" => self.role == "agent" && self.propose,
+            "ai.ask" => self.role == "agent" && !self.provider.is_empty(),
+            "trusted_sessions" => self.role == "ingest" && self.telemetry,
             "admin" => self.role == "admin",
             "read" => matches!(
                 self.role.as_str(),
@@ -194,10 +230,20 @@ impl Actor {
         }
     }
     pub fn access(&self) -> V {
-        let scopes: Vec<_> = ["read", "write", "raw.read", "admin", "ingest", "publish"]
-            .into_iter()
-            .filter(|s| self.allow(s))
-            .collect();
-        json!({"schema_version":1,"actor_id":self.actor,"role":self.role,"project_id":self.project,"owner":self.owner,"scopes":scopes,"csrf":self.csrf})
+        let scopes: Vec<_> = [
+            "read",
+            "write",
+            "raw.read",
+            "admin",
+            "ingest",
+            "publish",
+            "agent.propose",
+            "ai.ask",
+            "trusted_sessions",
+        ]
+        .into_iter()
+        .filter(|s| self.allow(s))
+        .collect();
+        json!({"schema_version":1,"actor_id":self.actor,"role":self.role,"project_id":self.project,"owner":self.owner,"scopes":scopes,"provider":self.provider,"csrf":self.csrf})
     }
 }

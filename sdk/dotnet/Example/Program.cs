@@ -1,5 +1,11 @@
 using var sdk=new Shnir.Client(args[0],args[1],"sample-06",true);
 if(sdk.Flush(0) || !sdk.Tag("language","dotnet") || !sdk.Breadcrumb("scene","start")) return 1;
+if(args[2] is "clean" or "interrupted" or "crash"){
+    if(!sdk.StartSession("qa")) return 5;
+    if(args[2]=="clean") return sdk.EndSession()?0:6;
+    if(args[2]=="crash") return sdk.Crash("SessionFault","offline")?0:7;
+    return 0;
+}
 if(args[2]=="deny") return sdk.Revoke() && !sdk.Capture("Ignored","disabled") ? 0:2;
 for(int i=0;i<10;i++)
 {

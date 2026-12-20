@@ -27,7 +27,7 @@ where
             if !caps["operations"].is_array() {
                 return Some(err(-32001, "Access denied"));
             }
-            let tools:Vec<V>=OPS.iter().filter(|o|caps["operations"].as_array().is_some_and(|a|a.contains(&o["name"]))).map(|o|json!({"name":o["name"],"description":o["description"],"inputSchema":o["input_schema"],"outputSchema":o["output_schema"],"annotations":{"readOnlyHint":true}})).collect();
+            let tools:Vec<V>=OPS.iter().filter(|o|caps["operations"].as_array().is_some_and(|a|a.contains(&o["name"]))).map(|o|json!({"name":o["name"],"description":o["description"],"inputSchema":o["input_schema"],"outputSchema":o["output_schema"],"annotations":{"readOnlyHint":o["effect"]=="read"}})).collect();
             json!({"tools":tools})
         }
         "tools/call" => {

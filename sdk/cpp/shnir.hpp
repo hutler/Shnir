@@ -19,6 +19,9 @@ public:
   bool breadcrumb(std::string_view k,std::string_view v){return call(SHNIR_BREADCRUMB,k,v);}
   bool capture(std::string_view type,std::string_view message){return call(SHNIR_CAPTURE,type,message);}
   bool flush(uint32_t ms){return call(SHNIR_FLUSH,{},{},ms);}
+  bool start_session(std::string_view channel){return call(SHNIR_START,channel);}
+  bool end_session(){return call(SHNIR_END);}
+  bool crash(std::string_view type,std::string_view message){return call(SHNIR_CRASH,type,message);}
   bool revoke(){return call(SHNIR_REVOKE);}
 };
 }

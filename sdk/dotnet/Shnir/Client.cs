@@ -53,6 +53,9 @@ public sealed class Client : SafeHandle
     public bool Breadcrumb(string category,string action)=>Call(2,category,action);
     public bool Capture(string type,string message)=>Call(3,type,message);
     public bool Flush(uint ms)=>Call(4,timeout:ms);
+    public bool StartSession(string channel)=>Call(7,channel);
+    public bool EndSession()=>Call(8);
+    public bool Crash(string type,string message)=>Call(9,type,message);
     public bool Revoke()=>Call(5);
     public bool Capture(Exception e)
     {

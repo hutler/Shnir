@@ -29,7 +29,9 @@
         "hang",
         "recovered",
         "feedback",
-        "diagnostic"
+        "diagnostic",
+        "session_start",
+        "session_end"
       ]
     },
     "severity": {

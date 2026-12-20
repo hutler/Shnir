@@ -5,6 +5,8 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 [dependencies]
+reqwest.workspace=true
+url="2"
 shnir-win={path="../shnir-win"}
 chrono.workspace=true
 serde_json.workspace=true

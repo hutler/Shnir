@@ -18,6 +18,7 @@ include!(concat!(env!("OUT_DIR"), "/assets.rs"));
 #[derive(Clone)]
 pub struct Server {
     pub app: App,
+    pub mcp_origins: std::sync::Arc<[String]>,
     pub ue_projects: std::sync::Arc<[String]>,
     pub limits: std::sync::Arc<tokio::sync::Mutex<BTreeMap<String, (f64, std::time::Instant)>>>,
 }
@@ -75,6 +76,9 @@ async fn dispatch(s: &Server, r: Request) -> Result<Response> {
     let path = parts.uri.path();
     let method = parts.method.as_str();
     let app = &s.app;
+    if path == "/mcp" {
+        return mcp(s, method, h, body).await;
+    }
     if !path.starts_with("/api/v1/") {
         if method != "GET" {
             return Err(MISSING);
@@ -355,6 +359,9 @@ async fn dispatch(s: &Server, r: Request) -> Result<Response> {
             app.audit(&a, "revoke", p, actor).await?;
             json!({"revoked":true})
         }
+        ("POST", ["projects", p, "review"]) => app.review(&a, p, &v).await?,
+        ("POST", ["projects", p, "changes"]) => app.publish_changes(&a, p, &v).await?,
+        ("POST", ["projects", p, "links"]) => app.link_task(&a, p, &v).await?,
         ("POST", ["projects", p, "probe"]) => {
             app.check(&a, p, "ingest").await?;
             if v["schema_version"] != 1 || v["kind"] != "diagnostic" {
@@ -386,7 +393,7 @@ async fn dispatch(s: &Server, r: Request) -> Result<Response> {
         }
         ("POST", ["projects", p, "events", e, "reprocess"]) => {
             app.check(&a, p, "write").await?;
-            if q("INSERT INTO jobs(project,id) SELECT project,id FROM events WHERE project=? AND id=? AND payload IS NOT NULL ON CONFLICT(project,id) DO NOTHING").bind(p).bind(e).execute(app.db()).await?.rows_affected()==0{return Err(Fault(409,"not_reprocessable"))}
+            if q("INSERT INTO jobs(project,id) SELECT project,id FROM events WHERE project=? AND id=? AND payload IS NOT NULL AND json_valid(payload) AND json_extract(payload,'$.kind') NOT IN ('session_start','session_end') ON CONFLICT(project,id) DO NOTHING").bind(p).bind(e).execute(app.db()).await?.rows_affected()==0{return Err(Fault(409,"not_reprocessable"))}
             app.audit(&a, "reprocess", p, e).await?;
             json!({"queued":true})
         }
@@ -461,4 +468,105 @@ async fn stats(app: &App, a: &Actor, p: &str) -> Result<V> {
             .await?
     );
     Ok(out)
+}
+
+// Streamable HTTP, JSON responses only. GET/SSE is deliberately unsupported.
+async fn mcp(s: &Server, method: &str, h: &HeaderMap, body: Body) -> Result<Response> {
+    if s.mcp_origins.is_empty() {
+        return Err(MISSING);
+    }
+    if h.contains_key("origin")
+        && (h.get_all("origin").iter().count() != 1
+            || !s.mcp_origins.iter().any(|o| o == header(h, "origin")))
+    {
+        return Err(DENY);
+    }
+    let key = header(h, "authorization")
+        .strip_prefix("Bearer ")
+        .ok_or(UNAUTH)?;
+    let sid = header(h, "mcp-session-id");
+    let mut actor = s.app.auth(key, false, "https").await?;
+    if actor.role != "agent" {
+        return Err(DENY);
+    }
+    if method != "POST" && method != "DELETE" {
+        return Err(Fault(405, "method_not_allowed"));
+    }
+    let r = if method == "POST" {
+        if header(h, "content-type").split(';').next() != Some("application/json") {
+            return Err(Fault(415, "unsupported_type"));
+        }
+        let accept = header(h, "accept");
+        if !accept.contains("application/json") || !accept.contains("text/event-stream") {
+            return Err(Fault(406, "unsupported_response"));
+        }
+        parse(body).await?
+    } else {
+        V::Null
+    };
+    let init = r["method"] == "initialize";
+    let session = if init {
+        if !sid.is_empty() || r.get("id").is_none() || r["jsonrpc"] != "2.0" {
+            return Err(BAD);
+        }
+        let id = uid();
+        q("DELETE FROM mcp_sessions WHERE expires<=?")
+            .bind(now())
+            .execute(s.app.db())
+            .await?;
+        q("INSERT INTO mcp_sessions VALUES(?,?,?)")
+            .bind(hash(&id))
+            .bind(&actor.digest)
+            .bind(now() + 3600)
+            .execute(s.app.db())
+            .await?;
+        id
+    } else {
+        if sid.is_empty() {
+            return Err(BAD);
+        }
+        if header(h, "mcp-protocol-version") != "2025-11-25" {
+            return Err(Fault(400, "unsupported_version"));
+        }
+        if q("SELECT 1 FROM mcp_sessions WHERE id=? AND digest=? AND expires>?")
+            .bind(hash(sid))
+            .bind(&actor.digest)
+            .bind(now())
+            .fetch_optional(s.app.db())
+            .await?
+            .is_none()
+        {
+            return Err(MISSING);
+        }
+        sid.to_owned()
+    };
+    if method == "DELETE" {
+        q("DELETE FROM mcp_sessions WHERE id=?")
+            .bind(hash(&session))
+            .execute(s.app.db())
+            .await?;
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    }
+    if r["jsonrpc"] != "2.0" {
+        return Err(BAD);
+    }
+    actor.session = hash(&session)[..16].to_owned();
+    let mut initialized = !init;
+    let answer = shnir_mcp::handle(r, &mut initialized, |name, args| async move {
+        Ok(s.app
+            .op(&actor, &name, args)
+            .await
+            .unwrap_or_else(|e| json!({"error":{"code":e.1}})))
+    })
+    .await;
+    let mut response = match answer {
+        Some(v) => Json(v).into_response(),
+        None => StatusCode::ACCEPTED.into_response(),
+    };
+    if init {
+        response
+            .headers_mut()
+            .insert("mcp-session-id", session.parse().map_err(|_| BAD)?);
+    }
+    Ok(response)
 }

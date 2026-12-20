@@ -146,6 +146,19 @@ try{
      total=issues.items.reduce((sum,v)=>sum+v.count,0)
    }
    assert.equal(total,30)
-   console.log('Live Shnir',result.version,'30 events from 3 SDKs')
+   const filter=join(root,'cohort.json')
+   writeFileSync(filter,JSON.stringify({project_id:'game',source:'client',environment:'game',channel:'qa',build_id:'sample-06'}))
+   for(const [language,program,args] of clients){
+     for(const kind of ['clean','interrupted','crash'])run(program,[...args,queue,'game',kind])
+     const offline=records().map(path=>JSON.parse(readFileSync(path))).filter(v=>v.project==='game').map(v=>v.event)
+     assert.equal(offline.length,5)
+     assert.equal(new Set(offline.map(v=>v.session_id)).size,3)
+     assert(offline.every(v=>v.channel==='qa'&&v.build_id==='sample-06'))
+     const sent=JSON.parse(run(reporter,['--project','game','--queue',queue,'--ca',join(live,'cert.pem'),'--token-file',join(live,'ingest.token'),'--server',url]))
+     assert.equal(sent.sent,5,language+' '+JSON.stringify(sent))
+   }
+   const cohort=command('--token-file',join(live,'agent.token'),'op','get_crash_statistics','--input',filter).summary
+   assert.deepEqual([cohort.started,cohort.clean,cohort.crashed,cohort.pending,cohort.recommendation],[9,3,3,3,'unknown'])
+   console.log('Live Shnir',result.version,'30 events and 9 launches from 3 SDKs')
  }finally{process.kill(result.pid);await delay(400)}
 }finally{server?.close();rmSync(root,{recursive:true,maxRetries:5})}

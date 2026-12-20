@@ -3,7 +3,7 @@
   <TargetFramework>net10.0</TargetFramework>
   <ImplicitUsings>enable</ImplicitUsings>
   <Nullable>enable</Nullable>
-  <Version>0.6.0</Version>
+  <Version>0.8.0</Version>
   <PackageId>Shnir.$(ShnirRid)</PackageId>
   <PackageId Condition="'$(ShnirRid)' == ''">Shnir</PackageId>
   <Authors>Shnir</Authors>

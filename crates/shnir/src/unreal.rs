@@ -224,6 +224,10 @@ fn parse(bytes: &[u8]) -> Result<Report> {
 pub async fn receive(server: &Server, p: &str, body: Body) -> Result<V> {
     let app = &server.app;
     let actor = Actor {
+        digest: String::new(),
+        propose: false,
+        provider: String::new(),
+        telemetry: false,
         actor: format!("ue:{p}"),
         role: "ingest".into(),
         project: p.into(),

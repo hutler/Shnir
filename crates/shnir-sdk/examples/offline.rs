@@ -13,6 +13,15 @@ fn main() -> anyhow::Result<()> {
     assert!(sdk.flush(Duration::ZERO).is_err());
     sdk.tag("language", "rust")?;
     sdk.breadcrumb("scene", "start")?;
+    if matches!(args[3].as_str(), "clean" | "interrupted" | "crash") {
+        sdk.start_session("qa")?;
+        if args[3] == "clean" {
+            sdk.end_session()?;
+        } else if args[3] == "crash" {
+            sdk.crash("SessionFault", "offline")?;
+        }
+        return Ok(());
+    }
     if args[3] == "deny" {
         sdk.revoke()?;
         assert!(sdk.capture("Error", "ignored").is_err());

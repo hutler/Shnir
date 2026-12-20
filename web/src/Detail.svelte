@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Session, api, link, message, pathPart, time, type Project, type Access, type Detail, type Diagnostic, type EventSummary } from './api';
+  import Proposals from './Proposals.svelte';
   import Icon from './Icon.svelte';
   let { client, access, project, issue, query }: {
     client: Session; access: Access; project: Project; issue: string; query: URLSearchParams
@@ -106,6 +107,7 @@
     <h1>{details.title || details.issue_id}</h1>
     <p>{details.count} {details.count === 1 ? 'event' : 'events'} · First seen {time(details.first_seen)} · Last {time(details.last_seen)} UTC</p>
   </section>
+  <Proposals {client} project={project.project_id} {issue} {canWrite}/>
   <div class="columns">
     <div class="group">
       <section class="panel box">

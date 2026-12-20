@@ -33,19 +33,26 @@ impl App {
         if !p.is_empty() {
             self.check(a, p, "read").await?
         }
+        if !a.permitted(name) {
+            return Err(DENY);
+        }
         let generation: Option<i64> = scalar("SELECT generation FROM projects WHERE id=?")
             .bind(p)
             .fetch_optional(self.db())
             .await?;
         let seed = format!("{}|{}|{}|{generation:?}", a.actor, a.role, name);
-        let (start, limit, key) = page(&v, &seed)?;
+        let (start, limit, key) = if name == "wait_for_events" {
+            (0, 0, String::new())
+        } else {
+            page(&v, &seed)?
+        };
         let i = v["issue_id"].as_str().unwrap_or("");
         let mut out = match name {
             "get_build" => self.build_info(p, req(&v, "build_id")?).await?,
             "get_stacktrace" => self.trace(p, req(&v, "event_id")?).await?,
             "whoami" => a.access(),
             "capabilities" => {
-                json!({"server_version":env!("CARGO_PKG_VERSION"),"api_version":1,"operations":OPS.iter().filter(|o|a.allow("read")||o["required_scopes"]==json!([])).map(|o|&o["name"]).collect::<Vec<_>>()})
+                json!({"server_version":env!("CARGO_PKG_VERSION"),"api_version":1,"operations":OPS.iter().filter(|o|a.permitted(o["name"].as_str().unwrap_or_default())).map(|o|&o["name"]).collect::<Vec<_>>()})
             }
             "list_projects" => {
                 let rows = q("SELECT * FROM projects WHERE ? OR id=? ORDER BY id LIMIT ? OFFSET ?")
@@ -193,6 +200,12 @@ impl App {
                 }
                 let crumbs = data["breadcrumbs"].as_array().cloned().unwrap_or_default();
                 if name == "get_context" {
+                    let rev: i64 = scalar("SELECT revision FROM issues WHERE project=? AND id=?")
+                        .bind(p)
+                        .bind(i)
+                        .fetch_one(self.db())
+                        .await?;
+                    data["issue_revision"] = json!(rev);
                     context(&v, &data, source, start, &key)?
                 } else if name == "get_breadcrumbs" {
                     json!({"event_id":event_id,"project_id":p,"breadcrumbs":crumbs})
@@ -211,7 +224,12 @@ impl App {
                     data
                 }
             }
-            _ => return Err(BAD),
+            "get_crash_statistics"
+            | "compare_builds"
+            | "get_regressions"
+            | "verify_fix"
+            | "list_alerts" => self.release_op(p, name, &v).await?,
+            _ => self.investigate(a, p, name, &v).await?,
         };
         out["schema_version"] = json!(1);
         if !shnir_protocol::valid(name, &out, true) {
@@ -288,7 +306,10 @@ fn context(args: &V, v: &V, source: &str, start: usize, key: &str) -> Result<V> 
     for b in v["breadcrumbs"].as_array().into_iter().flatten() {
         facts.push(("breadcrumb", b.clone()))
     }
-    let snapshot = hash(format!("v1|{key}|{v}"));
+    let snapshot = hash(format!(
+        "v2|{}|{}|{v}",
+        args["project_id"], args["issue_id"]
+    ));
     let mut out = json!({"schema_version":1,"snapshot_id":snapshot,"event_id":v["event_id"],"issue_id":args["issue_id"],"project_id":args["project_id"],"facts":[],"missing":missing,"truncated":false,"next_cursor":null,"next_operations":["get_issue","get_event"]});
     if !v["trace"].is_null() {
         out["next_operations"] = json!(["get_stacktrace", "get_build"])

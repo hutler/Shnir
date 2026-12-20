@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "projects": {
+    "tide": {
+      "model": { "mode": "off" },
+      "qa": {
+        "pending_seconds": 86400,
+        "min_known": 100,
+        "min_coverage": 95,
+        "min_stability": 99
+      },
+      "alerts": {
+        "issues": true,
+        "cohort": { "build_id": "demo-42", "environment": "game", "channel": "qa" }
+      }
+    }
+  }
+}

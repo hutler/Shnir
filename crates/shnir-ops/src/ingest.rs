@@ -62,6 +62,14 @@ impl App {
         if !shnir_protocol::event(v) {
             return Err(BAD);
         }
+        let session = matches!(v["kind"].as_str(), Some("session_start" | "session_end"));
+        if session {
+            req(v, "session_id")?;
+            req(v, "build_id")?;
+            if v.get("attachments").is_some() {
+                return Err(BAD);
+            }
+        }
         meta(v)?;
         sanitize(v);
         let id = req(v, "event_id")?;
@@ -72,7 +80,10 @@ impl App {
             .map_err(|_| BAD)?
             .to_utc()
             .to_rfc3339_opts(SecondsFormat::Millis, true);
-        let checksum = if trusted {
+        let telemetry = a.allow("trusted_sessions") && v["session_id"].is_string();
+        let checksum = if telemetry {
+            hash(format!("session|{v}"))
+        } else if trusted {
             hash(format!("trusted|{v}"))
         } else {
             hash(v.to_string())
@@ -105,16 +116,28 @@ impl App {
                 return Err(Fault(429, "project_quota"));
             }
             let receipt = uid();
-            q("INSERT INTO events(project,id,receipt,checksum,accepted,occurred,payload,state,trust) VALUES(?,?,?,?,?,?,?,'queued',?)").bind(p).bind(id).bind(&receipt).bind(&checksum).bind(now()).bind(time).bind(v.to_string()).bind(if trusted{"trusted"}else{"client"}).execute(&mut *tx).await?;
-            q("INSERT INTO jobs(project,id) VALUES(?,?)")
-                .bind(p)
-                .bind(id)
-                .execute(&mut *tx)
-                .await?;
+            q("INSERT INTO events(project,id,receipt,checksum,accepted,occurred,payload,state,trust) VALUES(?,?,?,?,?,?,?,'queued',?)").bind(p).bind(id).bind(&receipt).bind(&checksum).bind(now()).bind(time).bind(v.to_string()).bind(if trusted||telemetry{"trusted"}else{"client"}).execute(&mut *tx).await?;
+            if session {
+                q("UPDATE events SET state='complete' WHERE project=? AND id=?")
+                    .bind(p)
+                    .bind(id)
+                    .execute(&mut *tx)
+                    .await?;
+            } else {
+                q("INSERT INTO jobs(project,id) VALUES(?,?)")
+                    .bind(p)
+                    .bind(id)
+                    .execute(&mut *tx)
+                    .await?;
+            }
             for f in v["attachments"].as_array().into_iter().flatten() {
                 q("INSERT INTO files(project,id,fid,kind,sha,size,state) VALUES(?,?,?,?,?,?,'pending')").bind(p).bind(id).bind(f["file_id"].as_str()).bind(f["kind"].as_str()).bind(f["sha256"].as_str()).bind(f["size"].as_i64()).execute(&mut *tx).await?;
             }
-            (202, receipt, "queued".into())
+            (
+                202,
+                receipt,
+                if session { "complete" } else { "queued" }.into(),
+            )
         };
         let pending: Vec<String> = sqlx::query_scalar(
             "SELECT fid FROM files WHERE project=? AND id=? AND state='pending'",

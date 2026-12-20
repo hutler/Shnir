@@ -863,5 +863,1130 @@
         "modules"
       ]
     }
+  },
+  {
+    "name": "get_related_changes",
+    "description": "Read pinned source changes and stack matches. No checkout.",
+    "since": 1,
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "base_build_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "build_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "project_id",
+        "base_build_id",
+        "build_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "items": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "items"
+      ]
+    }
+  },
+  {
+    "name": "list_proposals",
+    "description": "Review hypotheses and stale evidence.",
+    "since": 1,
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "issue_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "project_id",
+        "issue_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "items": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "items"
+      ]
+    }
+  },
+  {
+    "name": "propose_diagnosis",
+    "description": "Store a hypothesis for operator review. No execution.",
+    "since": 1,
+    "effect": "proposal",
+    "required_scopes": [
+      "read",
+      "agent.propose"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "keyed",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "issue_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "snapshot_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "idempotency_key": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "hypothesis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 900
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          },
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "counterevidence": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 900
+          },
+          "minItems": 0,
+          "maxItems": 8
+        },
+        "verification_steps": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 900
+          },
+          "minItems": 1,
+          "maxItems": 8
+        }
+      },
+      "required": [
+        "project_id",
+        "issue_id",
+        "event_id",
+        "snapshot_id",
+        "idempotency_key",
+        "hypothesis",
+        "evidence_refs",
+        "verification_steps"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "proposal_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "proposal_id"
+      ]
+    }
+  },
+  {
+    "name": "get_handoff",
+    "description": "Read immutable source and CI identifiers for a proposal.",
+    "since": 1,
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "proposal_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "project_id",
+        "proposal_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "proposal_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "proposal_id"
+      ]
+    }
+  },
+  {
+    "name": "wait_for_events",
+    "description": "Resume project events using an opaque cursor.",
+    "since": 1,
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "cursor": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30000
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "items": {
+          "type": "array"
+        },
+        "next_cursor": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "items",
+        "next_cursor"
+      ]
+    }
+  },
+  {
+    "name": "preview_analysis",
+    "description": "Preview the exact model request before spending.",
+    "since": 1,
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "issue_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "snapshot_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "topic": {
+          "enum": [
+            "cause",
+            "verification"
+          ]
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 900
+        }
+      },
+      "required": [
+        "project_id",
+        "issue_id",
+        "event_id",
+        "snapshot_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schema_version",
+        "enabled"
+      ]
+    }
+  },
+  {
+    "name": "ask",
+    "description": "Send a reviewed preview once to the configured model. Returns a hypothesis.",
+    "since": 1,
+    "effect": "spend",
+    "required_scopes": [
+      "read",
+      "ai.ask"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "keyed",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "issue_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "snapshot_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "topic": {
+          "enum": [
+            "cause",
+            "verification"
+          ]
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 900
+        },
+        "preview_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "project_id",
+        "issue_id",
+        "event_id",
+        "snapshot_id",
+        "preview_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "hypothesis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 900
+        }
+      },
+      "required": [
+        "schema_version",
+        "hypothesis"
+      ]
+    }
+  },
+  {
+    "name": "get_crash_statistics",
+    "description": "UTC launch cohorts and a non-binding QA recommendation.",
+    "since": 1,
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "build_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "channel": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "environment": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "client",
+            "trusted"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "to": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "items": {
+          "type": "array"
+        },
+        "summary": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "schema_version",
+        "items",
+        "summary"
+      ]
+    }
+  },
+  {
+    "name": "compare_builds",
+    "description": "Compare two release cohorts.",
+    "since": 1,
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "build_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "channel": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "environment": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "client",
+            "trusted"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "to": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "base_build_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "project_id",
+        "base_build_id",
+        "build_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "before": {
+          "type": "object"
+        },
+        "after": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "schema_version",
+        "before",
+        "after"
+      ]
+    }
+  },
+  {
+    "name": "get_regressions",
+    "description": "Compare observed issues between releases.",
+    "since": 1,
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "build_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "channel": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "environment": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "client",
+            "trusted"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "to": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "base_build_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "project_id",
+        "base_build_id",
+        "build_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "before": {
+          "type": "object"
+        },
+        "after": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "schema_version",
+        "before",
+        "after"
+      ]
+    }
+  },
+  {
+    "name": "verify_fix",
+    "description": "Evaluate one target defect without changing state.",
+    "since": 1,
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "build_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "channel": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "environment": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "client",
+            "trusted"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "to": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "base_build_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "issue_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "proposal_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "project_id",
+        "base_build_id",
+        "build_id",
+        "issue_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "before": {
+          "type": "object"
+        },
+        "after": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "schema_version",
+        "before",
+        "after"
+      ]
+    }
+  },
+  {
+    "name": "list_alerts",
+    "description": "Read delivery status for release recommendations.",
+    "since": 1,
+    "effect": "read",
+    "required_scopes": [
+      "read"
+    ],
+    "max_bytes": 65536,
+    "idempotency": "safe",
+    "transports": [
+      "cli",
+      "rest",
+      "mcp"
+    ],
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "items": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "items"
+      ]
+    }
   }
 ]

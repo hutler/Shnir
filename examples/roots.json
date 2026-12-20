@@ -1,0 +1,8 @@
+{
+  "project_id": "tide",
+  "origin": "https://127.0.0.1:7444",
+  "roots": {
+    "code": { "repository": "C:/Tide", "module": "game.exe" },
+    "assets": { "origin": "https://lode.example.org:7445", "module": "game.exe" }
+  }
+}

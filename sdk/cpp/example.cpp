@@ -7,6 +7,13 @@ int main(int argc,char **argv){
   if(!sdk.tag("language","cpp") || !sdk.breadcrumb("scene","start")) return 3;
   std::string tooLong(16385,'x');
   if(sdk.capture("Overflow",tooLong)) return 4;
+  std::string mode(argv[3]);
+  if(mode=="clean" || mode=="interrupted" || mode=="crash"){
+    if(!sdk.start_session("qa"))return 8;
+    if(mode=="clean")return sdk.end_session()?0:9;
+    if(mode=="crash")return sdk.crash("SessionFault","offline")?0:10;
+    return 0;
+  }
   if(std::string(argv[3])=="deny") return sdk.revoke() && !sdk.capture("Error","ignored") ? 0:5;
   for(int i=0;i<10;i++) if(!sdk.capture("SampleError","token=private-probe")) return 6;
   return sdk.flush(1000)?0:7;

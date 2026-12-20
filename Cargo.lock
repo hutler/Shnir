@@ -1939,7 +1939,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "shnir"
-version = "0.6.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -1969,7 +1969,7 @@ dependencies = [
 
 [[package]]
 name = "shnir-core"
-version = "0.6.0"
+version = "0.8.0"
 dependencies = [
  "regex",
  "serde_json",
@@ -1978,7 +1978,7 @@ dependencies = [
 
 [[package]]
 name = "shnir-mcp"
-version = "0.6.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "serde_json",
@@ -1987,9 +1987,10 @@ dependencies = [
 
 [[package]]
 name = "shnir-ops"
-version = "0.6.0"
+version = "0.8.0"
 dependencies = [
  "chrono",
+ "reqwest",
  "serde_json",
  "shnir-core",
  "shnir-protocol",
@@ -1998,11 +1999,12 @@ dependencies = [
  "sqlx",
  "tempfile",
  "tokio",
+ "url",
 ]
 
 [[package]]
 name = "shnir-protocol"
-version = "0.6.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2013,7 +2015,7 @@ dependencies = [
 
 [[package]]
 name = "shnir-reporter"
-version = "0.6.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2028,7 +2030,7 @@ dependencies = [
 
 [[package]]
 name = "shnir-sdk"
-version = "0.6.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2040,7 +2042,7 @@ dependencies = [
 
 [[package]]
 name = "shnir-store"
-version = "0.6.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2053,7 +2055,7 @@ dependencies = [
 
 [[package]]
 name = "shnir-win"
-version = "0.6.0"
+version = "0.8.0"
 dependencies = [
  "cc",
  "serde_json",

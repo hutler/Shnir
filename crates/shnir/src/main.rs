@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod bridge;
 mod deploy;
 mod doctor;
 mod http;
@@ -59,6 +60,9 @@ enum Command {
         /// Opt in a project to the public Unreal DataRouter endpoint. Repeat for each project.
         #[arg(long)]
         ue_project: Vec<String>,
+        /// Enable Streamable HTTP MCP for one or more exact HTTPS origins.
+        #[arg(long)]
+        mcp_origin: Vec<String>,
     },
     Builds {
         #[command(subcommand)]
@@ -117,6 +121,38 @@ enum Command {
         event: String,
         file_id: String,
         file: PathBuf,
+    },
+    /// Compare exact revisions through local Git and Lode clients.
+    Changes {
+        project: String,
+        base: String,
+        build: String,
+        #[arg(long)]
+        config: PathBuf,
+        #[arg(long)]
+        publish: bool,
+    },
+    /// Local only. No shell or workspace access over MCP.
+    Beads {
+        #[command(flatten)]
+        options: bridge::BeadsOptions,
+    },
+    Review {
+        project: String,
+        proposal: String,
+        decision: String,
+        #[arg(long)]
+        revision: i64,
+        #[arg(long)]
+        reason: String,
+    },
+    Qa {
+        project: String,
+        build: String,
+        #[arg(long)]
+        channel: String,
+        #[arg(long, default_value = "game")]
+        environment: String,
     },
     Op {
         name: String,
@@ -199,6 +235,12 @@ enum Token {
         owner: Option<String>,
         #[arg(long)]
         raw: bool,
+        #[arg(long)]
+        propose: bool,
+        #[arg(long)]
+        provider: Option<String>,
+        #[arg(long)]
+        trusted_sessions: bool,
         #[arg(long)]
         rotate: bool,
         #[arg(long, default_value_t = 30)]
@@ -287,6 +329,7 @@ async fn serve(
     max_events: i64,
     quota_mib: i64,
     ue_project: Vec<String>,
+    mcp_origin: Vec<String>,
 ) -> Result<()> {
     ensure!(
         ue_project.iter().all(|p| shnir_protocol::id(p)),
@@ -296,6 +339,13 @@ async fn serve(
         max_events > 0 && quota_mib > 0 && quota_mib < 1 << 40,
         "invalid limits"
     );
+    for origin in &mcp_origin {
+        let u = url::Url::parse(origin)?;
+        ensure!(
+            u.scheme() == "https" && u.origin().ascii_serialization() == *origin,
+            "expected exact HTTPS origin"
+        );
+    }
     let tls = axum_server::tls_rustls::RustlsConfig::from_pem_file(
         root.join("cert.pem"),
         root.join("key.pem"),
@@ -309,6 +359,7 @@ async fn serve(
     };
     let server = http::Server {
         app: app.clone(),
+        mcp_origins: mcp_origin.into(),
         ue_projects: ue_project.into(),
         limits: Default::default(),
     };
@@ -318,6 +369,13 @@ async fn serve(
     tokio::spawn(async move {
         let _ = tokio::signal::ctrl_c().await;
         stop.graceful_shutdown(Some(Duration::from_secs(5)));
+    });
+    let alerts = app.clone();
+    tokio::spawn(async move {
+        loop {
+            let _ = alerts.alerts_tick().await;
+            tokio::time::sleep(Duration::from_secs(2)).await
+        }
     });
     let worker = app.clone();
     let jobs = tokio::spawn(async move {
@@ -367,7 +425,7 @@ impl Remote {
         let client = Client::builder()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
-            .timeout(Duration::from_secs(30))
+            .timeout(Duration::from_secs(40))
             .tls_built_in_root_certs(false)
             .add_root_certificate(reqwest::Certificate::from_pem(&pem)?)
             .build()?;
@@ -487,8 +545,9 @@ async fn run(c: Cli) -> Result<Option<V>> {
             max_events,
             quota_mib,
             ue_project,
+            mcp_origin,
         } => {
-            serve(root, listen, max_events, quota_mib, ue_project).await?;
+            serve(root, listen, max_events, quota_mib, ue_project, mcp_origin).await?;
             return Ok(None);
         }
         _ => {}
@@ -574,6 +633,13 @@ async fn run(c: Cli) -> Result<Option<V>> {
             r.mcp().await?;
             return Ok(None);
         }
+        Changes{project,base,build,config,publish}=>return Ok(Some(bridge::changes(&r,&project,&base,&build,&config,publish).await?)),
+        Beads{options}=>return Ok(Some(bridge::beads(&r,options).await?)),
+        Qa{project,build,channel,environment}=>return Ok(Some(r.call("get_crash_statistics".into(),json!({"project_id":project,"build_id":build,"channel":channel,"environment":environment,"source":"trusted"}),false).await?)),
+        Review{project,proposal,decision,revision,reason}=>{
+           ensure!(shnir_protocol::id(&project),"invalid project");
+           post(&format!("/projects/{project}/review")).json(&json!({"proposal_id":proposal,"decision":decision,"revision":revision,"reason":reason}))
+        },
         Op { name, input } => {
             return Ok(Some(
                 r.call(
@@ -605,12 +671,15 @@ async fn run(c: Cli) -> Result<Option<V>> {
                 out,
                 owner,
                 raw,
+                propose,
+                provider,
+                trusted_sessions,
                 rotate,
                 days,
             } => {
                 ensure!(!out.exists(), "output exists");
                 save = Some(out);
-                post(&format!("/projects/{project}/credentials")).json(&json!({"actor_id":actor,"role":role,"owner":owner,"raw":raw,"rotate":rotate,"expires":shnir_store::now()+i64::from(days)*86400}))
+                post(&format!("/projects/{project}/credentials")).json(&json!({"actor_id":actor,"role":role,"owner":owner,"raw":raw,"propose":propose,"provider":provider,"trusted_sessions":trusted_sessions,"rotate":rotate,"expires":shnir_store::now()+i64::from(days)*86400}))
             }
             self::Token::Revoke { project, actor } => r.request(
                 Method::DELETE,

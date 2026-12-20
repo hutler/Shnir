@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Session, link, message, type Access, type Project } from './api';
+  import Releases from './Releases.svelte';
   import Feed from './Feed.svelte';
   import Detail from './Detail.svelte';
   import Icon from './Icon.svelte';
@@ -153,9 +154,18 @@
         {/if}
       </section>
     {:else}
+      {#if !issue}
+        <nav class="tabs" aria-label="Project views">
+          {#each [['issues','Issues'],['overview','Overview'],['releases','Releases']] as [id,title]}
+            <a class:current={(query.get('view')??'issues')===id} href={link(project.project_id,new URLSearchParams({view:id}))}>{title}</a>
+          {/each}
+        </nav>
+      {/if}
       {#key route + ':' + project.project_id}
         {#if issue}
           <Detail {client} {access} {project} {query} {issue} />
+        {:else if ['overview','releases'].includes(query.get('view')??'')}
+          <Releases {client} project={project.project_id} {query} />
         {:else}
           <Feed {client} {project} {query} />
         {/if}

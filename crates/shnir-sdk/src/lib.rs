@@ -283,11 +283,17 @@ pub struct Record {
 }
 
 #[derive(Clone)]
+struct Launch {
+    id: String,
+    channel: String,
+}
+#[derive(Clone)]
 pub struct Client {
     queue: Queue,
     epoch: String,
     build: String,
     active: Arc<AtomicBool>,
+    session: Arc<std::sync::Mutex<Option<Launch>>>,
 }
 impl Client {
     pub fn init(root: &Path, project: &str, build: &str, consent: bool) -> Result<Self> {
@@ -325,6 +331,7 @@ impl Client {
             epoch,
             build: build.into(),
             active: Arc::new(AtomicBool::new(true)),
+            session: Arc::default(),
         })
     }
     fn context(&self) -> Result<V> {
@@ -383,10 +390,69 @@ impl Client {
             Ok(())
         })
     }
+    pub fn start_session(&self, channel: &str) -> Result<String> {
+        ensure!(id(channel), "bad_channel");
+        let mut current = self
+            .session
+            .try_lock()
+            .map_err(|_| anyhow::anyhow!("session_busy"))?;
+        ensure!(current.is_none(), "already_started");
+        let launch = Launch {
+            id: uid(),
+            channel: channel.into(),
+        };
+        self.record("session_start", "Start", "", &[], Some(&launch))?;
+        let sid = launch.id.clone();
+        *current = Some(launch);
+        Ok(sid)
+    }
+    pub fn end_session(&self) -> Result<String> {
+        let mut current = self
+            .session
+            .try_lock()
+            .map_err(|_| anyhow::anyhow!("session_busy"))?;
+        ensure!(current.is_some(), "no_session");
+        let eid = self.record("session_end", "Exit", "", &[], current.as_ref())?;
+        *current = None;
+        Ok(eid)
+    }
+    pub fn crash(&self, kind: &str, message: &str) -> Result<String> {
+        let launch = self
+            .session
+            .try_lock()
+            .map_err(|_| anyhow::anyhow!("session_busy"))?
+            .clone();
+        self.record("crash", kind, message, &[], launch.as_ref())
+    }
     pub fn capture(&self, kind: &str, message: &str) -> Result<String> {
         self.exception(kind, message, &[])
     }
     pub fn exception(&self, kind: &str, message: &str, frames: &[String]) -> Result<String> {
+        let launch = self
+            .session
+            .try_lock()
+            .map_err(|_| anyhow::anyhow!("session_busy"))?
+            .clone();
+        self.record(
+            if kind == "RustPanic" {
+                "crash"
+            } else {
+                "error"
+            },
+            kind,
+            message,
+            frames,
+            launch.as_ref(),
+        )
+    }
+    fn record(
+        &self,
+        event_kind: &str,
+        kind: &str,
+        message: &str,
+        frames: &[String],
+        launch: Option<&Launch>,
+    ) -> Result<String> {
         ensure!(
             id(kind)
                 && message.len() <= 1800
@@ -399,8 +465,20 @@ impl Client {
         let eid = uid();
         let frames: Vec<_> = frames.iter().map(|s| json!({"function":s})).collect();
         ctx["tags"]["sdk_version"] = json!(env!("CARGO_PKG_VERSION"));
-        let panic = kind == "RustPanic";
-        let mut event = json!({"schema_version":1,"event_id":eid,"occurred_at":stamp(),"severity":if panic{"fatal"}else{"error"},"kind":if panic{"crash"}else{"error"},"environment":"game","component":"sdk","build_id":self.build,"exception":{"type":kind,"message":message,"frames":frames},"breadcrumbs":ctx["crumbs"],"tags":ctx["tags"]});
+        let severity = match event_kind {
+            "crash" => "fatal",
+            "error" => "error",
+            _ => "info",
+        };
+        let mut event = json!({"schema_version":1,"event_id":eid,"occurred_at":stamp(),"severity":severity,"kind":event_kind,"environment":"game","component":"sdk","build_id":self.build,"exception":{"type":kind,"message":message,"frames":frames},"breadcrumbs":ctx["crumbs"],"tags":ctx["tags"]});
+        if let Some(s) = launch {
+            event["session_id"] = json!(s.id);
+            event["channel"] = json!(s.channel)
+        }
+        if event_kind.starts_with("session_") {
+            event.as_object_mut().unwrap().remove("exception");
+            event.as_object_mut().unwrap().remove("breadcrumbs");
+        }
         shnir_core::sanitize(&mut event);
         let bytes = serde_json::to_vec(
             &json!({"event":event,"project":self.queue.project,"epoch":self.epoch,"sha256":digest(&serde_json::to_vec(&event)?)}),

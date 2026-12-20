@@ -153,7 +153,10 @@ mod tests {
     #[test]
     fn contracts() {
         for o in OPS.iter() {
-            assert_eq!(o["effect"], "read");
+            assert!(matches!(
+                o["effect"].as_str(),
+                Some("read" | "proposal" | "spend")
+            ));
             assert_eq!(o["transports"], json!(["cli", "rest", "mcp"]));
             assert!(!valid(
                 o["name"].as_str().unwrap(),
