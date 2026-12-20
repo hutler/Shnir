@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <TargetFramework>net10.0</TargetFramework>
+  <ImplicitUsings>enable</ImplicitUsings>
+  <Nullable>enable</Nullable>
+  <Version>0.6.0</Version>
+  <PackageId>Shnir.$(ShnirRid)</PackageId>
+  <PackageId Condition="'$(ShnirRid)' == ''">Shnir</PackageId>
+  <Authors>Shnir</Authors>
+  <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  <Description>Local offline client for Shnir, native ABI v1.</Description>
+ </PropertyGroup>
+ <ItemGroup Condition="'$(ShnirNative)' != ''">
+  <None Include="$(ShnirNative)" Pack="true" PackagePath="runtimes/$(ShnirRid)/native/" Link="$([System.IO.Path]::GetFileName('$(ShnirNative)'))" CopyToOutputDirectory="PreserveNewest"/>
+ </ItemGroup>
+</Project>

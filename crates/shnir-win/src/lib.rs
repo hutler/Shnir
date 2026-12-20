@@ -26,3 +26,22 @@ fn unsupported_platform_does_not_open_files() {
     assert_eq!(inspect(path, &[])["status"], "unsupported_platform");
     assert_eq!(identity(path)["status"], "unsupported_platform");
 }
+
+/// A long-lived service must not keep the calling agent's JSON pipes open.
+/// Only used by the short-lived deploy command, before spawning its one child.
+#[cfg(windows)]
+pub fn private_stdio() {
+    unsafe extern "system" {
+        fn GetStdHandle(kind: u32) -> *mut std::ffi::c_void;
+        fn SetHandleInformation(handle: *mut std::ffi::c_void, mask: u32, flags: u32) -> i32;
+    }
+    for kind in [-10i32, -11, -12] {
+        // SAFETY: standard handles are borrowed, not closed. A missing handle is a no-op.
+        unsafe {
+            let handle = GetStdHandle(kind as u32);
+            if !handle.is_null() && handle as isize != -1 {
+                SetHandleInformation(handle, 1, 0);
+            }
+        }
+    }
+}

@@ -1,0 +1,31 @@
+use shnir_sdk::Client;
+use std::{
+    path::Path,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+fn main() -> anyhow::Result<()> {
+    let args: Vec<_> = std::env::args().collect();
+    let sdk = Client::init(Path::new(&args[1]), &args[2], "sample-06", true)?;
+    assert!(sdk.flush(Duration::ZERO).is_err());
+    sdk.tag("language", "rust")?;
+    sdk.breadcrumb("scene", "start")?;
+    if args[3] == "deny" {
+        sdk.revoke()?;
+        assert!(sdk.capture("Error", "ignored").is_err());
+        return Ok(());
+    }
+    for _ in 0..9 {
+        sdk.capture("SampleError", "token=private-probe")?;
+    }
+    let seen = Arc::new(AtomicBool::new(false));
+    let observer = seen.clone();
+    std::panic::set_hook(Box::new(move |_| observer.store(true, Ordering::SeqCst)));
+    sdk.install_panic_hook();
+    assert!(std::panic::catch_unwind(|| panic!("synthetic unwind")).is_err());
+    assert!(seen.load(Ordering::SeqCst));
+    sdk.shutdown()
+}

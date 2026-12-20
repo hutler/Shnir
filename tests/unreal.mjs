@@ -7,7 +7,7 @@ import {once} from 'node:events'
 import {setTimeout as delay} from 'node:timers/promises'
 import {createInterface} from 'node:readline'
 import {resolve,join} from 'node:path'
-import {mkdtempSync,readFileSync,rmSync,statSync,writeFileSync,createReadStream} from 'node:fs'
+import {mkdtempSync,readFileSync,rmSync,statSync,writeFileSync,createReadStream,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 const native=process.argv.includes('--native')
@@ -158,6 +158,21 @@ try{
     console.log(item.kind,ue.compatibility,item.trace?.status,item.trace?.frames?.filter(f=>f.project).map(f=>[f.file,f.line]).slice(0,5))
  }
  assert.equal(cli('operator','issues','list','probe').items.reduce((s,i)=>s+i.count,0),3)
+ if(native&&process.argv.includes('--plugin')){
+   const session=join(root,'Plugin')
+   const game=async(...extra)=>{
+     const child=spawn(image,['-unattended','-NoAnalytics','-NoSound','-nullrhi','-NoSplash','-UserDir='+session,'-TestSdk',...extra],{cwd:root,windowsHide:true,stdio:'ignore',timeout:30000})
+     assert.equal((await once(child,'exit'))[0],0)
+   }
+   const records=()=>readdirSync(session,{recursive:true}).filter(s=>s.endsWith('.event')).map(s=>JSON.parse(readFileSync(join(session,s))).event)
+   await game()
+   assert.deepEqual(records().map(e=>e.exception.type).sort(),['BlueprintError','NativeError'])
+   assert(records().every(e=>e.tags.scene==='qa'&&e.tags.map==='Entry'&&e.breadcrumbs.at(-1).action==='begin'))
+   await game('-NoConsent')
+   assert.equal(records().length,0)
+   assert.equal(events.length,3)
+   console.log('ShnirUE C++ + Blueprint, consent off, native reporter passed')
+ }
  console.log('UE acceptance subset passed')
 }finally{
  proxy?.close()

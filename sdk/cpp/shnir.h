@@ -1,0 +1,19 @@
+#pragma once
+#include <stdint.h>
+#include <stddef.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+typedef struct shnir_client shnir_client;
+typedef struct { const char *ptr; size_t len; } shnir_text;
+enum { SHNIR_TAG=1, SHNIR_BREADCRUMB=2, SHNIR_CAPTURE=3, SHNIR_FLUSH=4, SHNIR_REVOKE=5, SHNIR_EXCEPTION=6 };
+/* ABI 1, cdecl. Valid UTF-8 bytes, max 16384, borrowed for the call.
+   NULL is allowed only for zero bytes. Init returns NULL on denial or error.
+   Release a successful handle once, after all calls have finished. */
+uint32_t shnir_abi(void);
+shnir_client *shnir_init(shnir_text root,shnir_text project,shnir_text build,uint32_t consent);
+int32_t shnir_call(const shnir_client *client,uint32_t op,shnir_text a,shnir_text b,uint32_t timeout_ms);
+void shnir_shutdown(shnir_client *client);
+#ifdef __cplusplus
+}
+#endif

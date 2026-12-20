@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod deploy;
 mod doctor;
 mod http;
 mod smelter;
@@ -28,7 +29,7 @@ struct Cli {
     token_file: Option<PathBuf>,
     #[arg(long)]
     ca: Option<PathBuf>,
-    #[arg(long)]
+    #[arg(long, global = true)]
     json: bool,
     #[command(subcommand)]
     cmd: Command,
@@ -36,6 +37,18 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     Init,
+    Deploy {
+        #[arg(value_enum)]
+        mode: deploy::Mode,
+        #[arg(long)]
+        config: PathBuf,
+        #[arg(long)]
+        approve: Option<String>,
+    },
+    /// Authenticated ingestion test, no stored event.
+    Probe {
+        project: String,
+    },
     Serve {
         #[arg(long, default_value = "127.0.0.1:7444")]
         listen: SocketAddr,
@@ -65,6 +78,10 @@ enum Command {
     },
     /// Check a local installation or a trusted HTTPS endpoint. Never mutates the server.
     Doctor {
+        #[arg(long, requires="project", conflicts_with_all=["online","listen","profile"])]
+        sdk: Option<PathBuf>,
+        #[arg(long, requires = "sdk")]
+        project: Option<String>,
         #[arg(long)]
         profile: Option<PathBuf>,
         #[arg(long, conflicts_with = "listen")]
@@ -425,14 +442,39 @@ async fn run(c: Cli) -> Result<Option<V>> {
         Symbols {
             action: self::Symbols::Inspect { ref file },
         } => return Ok(Some(shnir_win::identity(file))),
+        Deploy {
+            mode,
+            ref config,
+            ref approve,
+        } => {
+            return Ok(Some(
+                deploy::run(root, mode, config, approve.as_deref()).await,
+            ));
+        }
+        Probe { ref project } => {
+            ensure!(shnir_protocol::id(project), "invalid project");
+            let r = Remote::new(&c)?;
+            return Ok(Some(
+                r.request(Method::POST, &format!("/projects/{project}/probe"))
+                    .json(&json!({"schema_version":1,"kind":"diagnostic"}))
+                    .send()
+                    .await?
+                    .json()
+                    .await?,
+            ));
+        }
         Doctor {
+            ref sdk,
+            ref project,
             ref profile,
             online,
             listen,
         } => {
-            return Ok(Some(
-                doctor::check(&c, profile.as_deref(), online, listen).await,
-            ));
+            return Ok(Some(if let Some(dir) = sdk {
+                doctor::sdk(&c, dir, project.as_deref().unwrap_or_default())
+            } else {
+                doctor::check(&c, profile.as_deref(), online, listen).await
+            }));
         }
         Init if root.exists() => {
             return Ok(Some(

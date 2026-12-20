@@ -1,0 +1,6 @@
+{
+ "FileVersion":3,"Version":1,"VersionName":"0.6.0","FriendlyName":"Shnir UE",
+ "Description":"Opt-in offline capture. Does not install a crash handler.",
+ "EnabledByDefault":false,"SupportedTargetPlatforms":["Win64"],
+ "Modules":[{"Name":"ShnirUE","Type":"Runtime","LoadingPhase":"Default"}]
+}

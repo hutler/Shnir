@@ -355,6 +355,13 @@ async fn dispatch(s: &Server, r: Request) -> Result<Response> {
             app.audit(&a, "revoke", p, actor).await?;
             json!({"revoked":true})
         }
+        ("POST", ["projects", p, "probe"]) => {
+            app.check(&a, p, "ingest").await?;
+            if v["schema_version"] != 1 || v["kind"] != "diagnostic" {
+                return Err(BAD);
+            }
+            json!({"schema_version":1,"project_id":p,"accepted":true,"stored":false})
+        }
         ("POST", ["projects", p, "events"]) => {
             if !a.allow("ingest") {
                 return Err(DENY);

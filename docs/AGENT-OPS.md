@@ -6,6 +6,10 @@
 
 Это контракт со стороны Shnir и программа приёмки AX. Изменения в Smelter и Lode ещё не согласованы. Ответственность за ревизию и содержимое принадлежит Lode, за план, запуск и пакет — Smelter, за диагностику и доказательства — Shnir. Переход между ними сохраняет проект, окружение и точные идентификаторы. Отказ одной службы не должен блокировать локальную диагностику остальных.
 
+## Установка и клиенты в 0.6.0
+
+[Команды plan, apply и check](DEPLOY.md) разворачивают локальный сервер, выпускают разные ключи проекта и проверяют доступ. [Диагностика SDK](SDK.md) проверяет очередь без сети. Сервисные операции других продуктов остаются независимыми.
+
 ## Исходный аудит T110
 
 Контрольная точка Shnir 0.4.0, d6bb3e5, Windows x64. Команда `node tests/agent-ops.mjs dist/shnir.exe` создаёт временные данные и HTTPS-сервер, выдаёт отдельный ключ агента и удаляет стенд. Вывод содержит только результаты проверок. Дополнительно сверены [операции Smelter](https://github.com/hutler/UmpaLumpaCDCI/blob/main/docs/operations.md), [его роли и MCP](https://github.com/hutler/UmpaLumpaCDCI/blob/main/docs/automation.md), [эксплуатация Lode](https://github.com/hutler/Lode/blob/main/docs/agent-operations.md) и [его MCP](https://github.com/hutler/Lode/blob/main/lode/docs/MCP.md).

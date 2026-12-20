@@ -1,0 +1,15 @@
+[package]
+name = "shnir-sdk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+[lib]
+crate-type = ["rlib","cdylib"]
+[dependencies]
+shnir-core.workspace=true
+uuid.workspace=true
+chrono.workspace=true
+sha2.workspace=true
+serde_json.workspace=true
+anyhow.workspace=true

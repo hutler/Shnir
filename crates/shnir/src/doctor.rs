@@ -157,3 +157,34 @@ pub async fn check(c: &Cli, profile: Option<&Path>, online: bool, listen: Option
     }
     result
 }
+
+pub fn sdk(c: &Cli, root: &Path, project: &str) -> V {
+    let mut v = json!({"ok":false,"schema_version":1,"contract_version":1,"mode":"sdk","changed":false,"network":false});
+    let Ok(queue) = shnir_sdk::Queue::at(root, project) else {
+        return fail(v, "invalid_project", "check_project");
+    };
+    let ca = c.ca.clone().unwrap_or_else(|| c.data_dir.join("cert.pem"));
+    let valid = fs::read(ca)
+        .ok()
+        .and_then(|b| reqwest::Certificate::from_pem(&b).ok())
+        .is_some_and(|cert| {
+            Client::builder()
+                .tls_built_in_root_certs(false)
+                .add_root_certificate(cert)
+                .build()
+                .is_ok()
+        });
+    v["tls"] = json!({"ca_loadable":valid,"handshake_checked":false});
+    let Ok(state) = queue.status() else {
+        return fail(v, "queue_missing", "initialize_sdk_with_consent");
+    };
+    v["queue"] = state;
+    if v["queue"]["consent"] != true {
+        return fail(v, "consent_denied", "do_not_send");
+    }
+    if !valid {
+        return fail(v, "invalid_ca", "check_ca_file");
+    }
+    v["ok"] = json!(true);
+    v
+}
