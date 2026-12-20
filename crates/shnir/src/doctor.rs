@@ -1,0 +1,159 @@
+//! Offline checks never consume credentials or use addresses from a project file.
+use super::*;
+
+pub(super) fn profile_from_file(file: &Path) -> Result<V> {
+    ensure!(file.metadata()?.len() <= 32768, "profile size");
+    let value = read(file)?;
+    ensure!(shnir_protocol::suite(&value), "profile schema");
+    for name in ["shnir", "smelter", "lode"] {
+        if let Some(service) = value.get(name) {
+            let origin = url::Url::parse(service["origin"].as_str().context("missing origin")?)?;
+            ensure!(
+                origin.host().is_some() && origin.port() != Some(0),
+                "invalid origin"
+            );
+            if let Some(branch) = service["branch"].as_str() {
+                ensure!(branch.split('/').all(shnir_protocol::id), "invalid branch");
+            }
+        }
+    }
+    Ok(value)
+}
+fn fail(mut result: V, code: &str, next: &str) -> V {
+    result["ok"] = json!(false);
+    result["error"] = json!({"code":code,"next":next});
+    result
+}
+pub async fn check(c: &Cli, profile: Option<&Path>, online: bool, listen: Option<SocketAddr>) -> V {
+    let mut result = json!({"schema_version":1,"product":"shnir","client_version":env!("CARGO_PKG_VERSION"),"mode":if online{"online"}else{"local"},"ok":true,"changed":false});
+    let mut project = None;
+    if let Some(file) = profile {
+        let Ok(v) = profile_from_file(file) else {
+            return fail(result, "invalid_profile", "validate_suite_v1");
+        };
+        if online
+            && v["shnir"]["origin"]
+                .as_str()
+                .map(|s| s.trim_end_matches('/'))
+                != Some(c.server.trim_end_matches('/'))
+        {
+            return fail(result, "origin_mismatch", "verify_server_and_profile");
+        }
+        project = v["shnir"]["project_id"].as_str().map(str::to_owned);
+        result["profile"] = json!({"project":v["project"],"project_id":project,"smelter":v.get("smelter").is_some(),"lode":v.get("lode").is_some(),"integration_status":"configuration_only"});
+    }
+    if !online {
+        if let Some(addr) = listen {
+            if std::net::TcpListener::bind(addr).is_err() {
+                return fail(result, "listen_unavailable", "check_address_and_port");
+            }
+            result["port_available"] = json!(true);
+        }
+        let root = &c.data_dir;
+        if !root.exists() {
+            result["installation"] = json!("absent");
+            return fail(result, "not_initialized", "init");
+        }
+        if !root.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+            return fail(result, "invalid_data_dir", "check_data_dir");
+        }
+        let missing: Vec<_> = ["cert.pem", "key.pem", "shnir.db", "admin.token"]
+            .into_iter()
+            .filter(|name| {
+                !root
+                    .join(name)
+                    .symlink_metadata()
+                    .is_ok_and(|m| m.is_file() && m.len() > 0)
+            })
+            .collect();
+        if !missing.is_empty() {
+            result["missing"] = json!(missing);
+            return fail(
+                result,
+                "incomplete_installation",
+                "verify_existing_files_before_recovery",
+            );
+        }
+        if !shnir_store::has_space(root, 0).unwrap_or(false) {
+            return fail(result, "storage_full", "check_disk_space");
+        }
+        if axum_server::tls_rustls::RustlsConfig::from_pem_file(
+            root.join("cert.pem"),
+            root.join("key.pem"),
+        )
+        .await
+        .is_err()
+        {
+            return fail(
+                result,
+                "invalid_tls_pair",
+                "check_certificate_and_private_key",
+            );
+        }
+        result["installation"] = json!("files_present");
+        result["next"] = json!("check_online_after_start");
+        return result;
+    }
+    if c.token_file.is_none() {
+        return fail(result, "token_file_required", "supply_delegated_token_file");
+    }
+    let Ok(remote) = Remote::new(c) else {
+        return fail(
+            result,
+            "invalid_client_config",
+            "check_origin_ca_and_token_file",
+        );
+    };
+    let request = async |path: &str| {
+        let response = remote
+            .request(Method::GET, path)
+            .timeout(Duration::from_secs(8))
+            .send()
+            .await
+            .ok()?;
+        response.json::<V>().await.ok()
+    };
+    let Some(ready) = request("/health/ready").await else {
+        return fail(result, "unavailable", "check_server_tls_and_network");
+    };
+    if ready["ok"] != true {
+        return fail(result, "not_ready", "check_storage_and_database");
+    }
+    result["ready"] = json!(true);
+    let Some(identity) = request("/access").await else {
+        return fail(result, "unavailable", "check_server_tls_and_network");
+    };
+    if identity["error"]["code"] == "unauthenticated" {
+        return fail(
+            result,
+            "unauthenticated",
+            "verify_token_expiry_and_revocation",
+        );
+    }
+    if !identity["actor_id"].is_string() {
+        return fail(result, "incompatible_response", "check_api_version");
+    }
+    result["identity"] = json!({"actor_id":identity["actor_id"],"role":identity["role"],"project_id":identity["project_id"],"scopes":identity["scopes"]});
+    if let Some(p) = project
+        && identity["role"] != "admin"
+        && identity["project_id"] != p
+    {
+        return fail(result, "project_mismatch", "use_project_scoped_token");
+    }
+    let Some(caps) = request("/capabilities").await else {
+        return fail(result, "unavailable", "retry_read_only_check");
+    };
+    let Some(ops) = caps["operations"].as_array() else {
+        return fail(result, "capabilities_unavailable", "verify_access");
+    };
+    result["server_version"] = caps["server_version"].clone();
+    result["api_version"] = caps["api_version"].clone();
+    result["operations"] = json!(ops);
+    if !caps["api_version"].is_null() && caps["api_version"] != 1 {
+        return fail(result, "unsupported_version", "check_client_compatibility");
+    }
+    if caps["server_version"].is_null() {
+        result["warning"] = json!("server_version_unknown")
+    }
+    result
+}

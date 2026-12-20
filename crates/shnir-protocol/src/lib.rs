@@ -42,6 +42,12 @@ pub fn id(s: &str) -> bool {
         && s.bytes()
             .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
 }
+pub fn suite(v: &V) -> bool {
+    static CHECK: LazyLock<Validator> = LazyLock::new(|| {
+        validator(&serde_json::from_str(include_str!("../../../schemas/v1/suite.json")).unwrap())
+    });
+    CHECK.is_valid(v)
+}
 pub fn build(v: &V) -> bool {
     static CHECK: LazyLock<Validator> = LazyLock::new(|| {
         validator(&serde_json::from_str(include_str!("../../../schemas/v1/build.json")).unwrap())
@@ -113,7 +119,7 @@ mod tests {
     use super::*;
     #[test]
     fn fixtures() {
-        for name in ["event", "build", "receipt", "attachment", "error"] {
+        for name in ["event", "build", "receipt", "attachment", "error", "suite"] {
             let load = |dir: &str| {
                 parse(
                     &std::fs::read(format!(

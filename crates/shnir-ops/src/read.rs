@@ -45,7 +45,7 @@ impl App {
             "get_stacktrace" => self.trace(p, req(&v, "event_id")?).await?,
             "whoami" => a.access(),
             "capabilities" => {
-                json!({"operations":OPS.iter().filter(|o|a.allow("read")||o["required_scopes"]==json!([])).map(|o|&o["name"]).collect::<Vec<_>>()})
+                json!({"server_version":env!("CARGO_PKG_VERSION"),"api_version":1,"operations":OPS.iter().filter(|o|a.allow("read")||o["required_scopes"]==json!([])).map(|o|&o["name"]).collect::<Vec<_>>()})
             }
             "list_projects" => {
                 let rows = q("SELECT * FROM projects WHERE ? OR id=? ORDER BY id LIMIT ? OFFSET ?")
@@ -260,6 +260,17 @@ fn context(args: &V, v: &V, source: &str, start: usize, key: &str) -> Result<V> 
         }
     } else if !v["build_id"].is_null() {
         missing.push("build_unregistered")
+    }
+    if v["component"] == "unreal"
+        && v["event_id"]
+            .as_str()
+            .is_some_and(|s| s.starts_with("ue-UECC-Windows-"))
+    {
+        let t = &v["tags"];
+        if t["ue_compatibility"] != "recognized" {
+            missing.push("ue_version_unverified")
+        }
+        facts.push(("unreal",json!({"classification":v["kind"],"engine_version":t["ue_version"],"compatibility":t["ue_compatibility"],"map":t["ue_map"],"build_id":v["build_id"],"source":"crash_report_client","log_levels":t["ue_log_levels"]})));
     }
     let frames = v["exception"]["frames"].as_array();
     if frames.is_none_or(Vec::is_empty) {

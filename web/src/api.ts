@@ -17,7 +17,7 @@ export type Diagnostic = EventSummary & {
     ci?: { instance:string; project:string; run_id:string; attempt_id:string };
     package?: { name:string; size:number; sha256:string };
     run_url?:string; channel?:string; release:string; platform:string;
-    sources: { kind:string; root:string; commit?:string; depot?:string; revision?:number }[];
+    sources: { kind:string; root:string; commit?:string; depot?:string; branch?:string; revision?:number; shelf_id?:number; shelf_version?:number }[];
     modules: { name:string; debug_id:string; image?:string; pdb?:string }[];
   };
   trace?: { status:string; version:number; reason:string; recommendation:string; stack_complete?:boolean;

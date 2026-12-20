@@ -65,6 +65,9 @@ impl App {
         meta(v)?;
         sanitize(v);
         let id = req(v, "event_id")?;
+        if id.starts_with("ue-UECC-Windows-") && a.actor != format!("ue:{p}") {
+            return Err(Fault(422, "reserved_event_id"));
+        }
         let time = DateTime::parse_from_rfc3339(v["occurred_at"].as_str().ok_or(BAD)?)
             .map_err(|_| BAD)?
             .to_utc()

@@ -27,6 +27,8 @@ jobs:
       - if: runner.os == 'Windows'
         run: pwsh -NoProfile -File tests/win64/probe.ps1
       - run: node tests/e2e.mjs
+      - run: node tests/agent-ops.mjs
+      - run: node tests/unreal.mjs
       - name: Fetch pinned Smelter 1.0.6
         if: runner.os == 'Windows'
         uses: actions/checkout@v4

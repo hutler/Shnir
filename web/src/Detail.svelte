@@ -181,7 +181,7 @@
               {/if}
               <dt>Channel</dt><dd>{build.channel || 'No recorded assignment'}</dd>
               {#each build.sources as source}
-                <dt>{source.kind} · {source.root}</dt><dd>{source.commit ?? source.depot + ' @ ' + source.revision}</dd>
+                <dt>{source.kind} · {source.root}</dt><dd>{source.commit ?? source.depot + (source.branch ? '/' + source.branch : '') + ' @ ' + source.revision}{#if source.shelf_id} · shelf {source.shelf_id} v{source.shelf_version}{/if}</dd>
               {:else}<dt>Source</dt><dd>No pinned revision</dd>{/each}
               {#each build.modules as m}
                 <dt>{m.name}</dt><dd>{m.image ? 'Image verified' : 'Missing image'} · {m.pdb ? 'PDB verified' : 'Missing PDB'}<small>{m.debug_id}</small></dd>

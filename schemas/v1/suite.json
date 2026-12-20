@@ -1,0 +1,94 @@
+{
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "project": {
+      "$ref": "#/$defs/id"
+    },
+    "shnir": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "instance": {
+          "$ref": "#/$defs/id"
+        },
+        "project_id": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "origin",
+        "instance",
+        "project_id"
+      ],
+      "additionalProperties": false
+    },
+    "smelter": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "instance": {
+          "$ref": "#/$defs/id"
+        },
+        "project": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "origin",
+        "instance",
+        "project"
+      ],
+      "additionalProperties": false
+    },
+    "lode": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "instance": {
+          "$ref": "#/$defs/id"
+        },
+        "depot": {
+          "$ref": "#/$defs/id"
+        },
+        "branch": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._/-]{0,127}$"
+        }
+      },
+      "required": [
+        "origin",
+        "instance",
+        "depot",
+        "branch"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "project",
+    "shnir"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$"
+    },
+    "origin": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?/?$",
+      "maxLength": 260
+    }
+  }
+}

@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
+mod doctor;
 mod http;
 mod smelter;
+mod unreal;
 use anyhow::{Context, Result, bail, ensure};
 use clap::{Parser, Subcommand};
 use reqwest::{Client, Method};
@@ -41,6 +43,9 @@ enum Command {
         max_events: i64,
         #[arg(long, default_value_t = 10240)]
         quota_mib: i64,
+        /// Opt in a project to the public Unreal DataRouter endpoint. Repeat for each project.
+        #[arg(long)]
+        ue_project: Vec<String>,
     },
     Builds {
         #[command(subcommand)]
@@ -57,6 +62,15 @@ enum Command {
     Stacktrace {
         project: String,
         event: String,
+    },
+    /// Check a local installation or a trusted HTTPS endpoint. Never mutates the server.
+    Doctor {
+        #[arg(long)]
+        profile: Option<PathBuf>,
+        #[arg(long, conflicts_with = "listen")]
+        online: bool,
+        #[arg(long)]
+        listen: Option<SocketAddr>,
     },
     Whoami,
     Capabilities,
@@ -132,10 +146,13 @@ enum Import {
     Smelter {
         project: String,
         dir: PathBuf,
-        #[arg(long)]
-        instance: String,
-        #[arg(long)]
+        #[arg(long, required_unless_present = "profile", conflicts_with = "profile")]
+        instance: Option<String>,
+        #[arg(long, conflicts_with = "profile")]
         ci_project: Option<String>,
+        /// Use the configured Smelter instance and project, checking the Shnir origin first.
+        #[arg(long)]
+        profile: Option<PathBuf>,
         #[arg(long)]
         source_commit: Option<String>,
     },
@@ -247,7 +264,17 @@ async fn init(root: &Path) -> Result<V> {
     store.db.close().await;
     Ok(json!({"data_dir":root,"certificate":"cert.pem","key_file":"admin.token"}))
 }
-async fn serve(root: &Path, listen: SocketAddr, max_events: i64, quota_mib: i64) -> Result<()> {
+async fn serve(
+    root: &Path,
+    listen: SocketAddr,
+    max_events: i64,
+    quota_mib: i64,
+    ue_project: Vec<String>,
+) -> Result<()> {
+    ensure!(
+        ue_project.iter().all(|p| shnir_protocol::id(p)),
+        "invalid Unreal project"
+    );
     ensure!(
         max_events > 0 && quota_mib > 0 && quota_mib < 1 << 40,
         "invalid limits"
@@ -265,6 +292,7 @@ async fn serve(root: &Path, listen: SocketAddr, max_events: i64, quota_mib: i64)
     };
     let server = http::Server {
         app: app.clone(),
+        ue_projects: ue_project.into(),
         limits: Default::default(),
     };
     let router = axum::Router::new().fallback(http::route).with_state(server);
@@ -397,13 +425,28 @@ async fn run(c: Cli) -> Result<Option<V>> {
         Symbols {
             action: self::Symbols::Inspect { ref file },
         } => return Ok(Some(shnir_win::identity(file))),
+        Doctor {
+            ref profile,
+            online,
+            listen,
+        } => {
+            return Ok(Some(
+                doctor::check(&c, profile.as_deref(), online, listen).await,
+            ));
+        }
+        Init if root.exists() => {
+            return Ok(Some(
+                json!({"error":{"code":"data_dir_exists","next":"doctor"}}),
+            ));
+        }
         Init => return Ok(Some(init(root).await?)),
         Serve {
             listen,
             max_events,
             quota_mib,
+            ue_project,
         } => {
-            serve(root, listen, max_events, quota_mib).await?;
+            serve(root, listen, max_events, quota_mib, ue_project).await?;
             return Ok(None);
         }
         _ => {}
@@ -442,17 +485,42 @@ async fn run(c: Cli) -> Result<Option<V>> {
                     dir,
                     instance,
                     ci_project,
+                    profile,
                     source_commit,
                 },
         } => {
+            let profile = if let Some(file) = profile {
+                let Ok(v) = doctor::profile_from_file(&file) else {
+                    return Ok(Some(json!({"error":{"code":"invalid_profile"}})));
+                };
+                if v["shnir"]["origin"]
+                    .as_str()
+                    .map(|s| s.trim_end_matches('/'))
+                    != Some(c.server.trim_end_matches('/'))
+                    || v["shnir"]["project_id"] != project
+                    || v["smelter"].is_null()
+                {
+                    return Ok(Some(json!({"error":{"code":"profile_mismatch"}})));
+                }
+                v
+            } else {
+                V::Null
+            };
             return Ok(Some(
                 smelter::import(
                     &r,
                     &project,
                     &dir,
-                    &instance,
-                    ci_project.as_deref().unwrap_or(&project),
+                    instance
+                        .as_deref()
+                        .or_else(|| profile["smelter"]["instance"].as_str())
+                        .context("missing instance")?,
+                    ci_project
+                        .as_deref()
+                        .or_else(|| profile["smelter"]["project"].as_str())
+                        .unwrap_or(&project),
                     source_commit,
+                    &profile["lode"],
                 )
                 .await?,
             ));
@@ -561,7 +629,17 @@ async fn run(c: Cli) -> Result<Option<V>> {
 }
 #[tokio::main]
 async fn main() -> std::process::ExitCode {
-    let c = Cli::parse();
+    let c = match Cli::try_parse() {
+        Ok(c) => c,
+        Err(err) if err.use_stderr() && std::env::args_os().any(|a| a == "--json") => {
+            println!(
+                "{}",
+                json!({"schema_version":1,"error":{"code":"invalid_arguments","next":"help"}})
+            );
+            return std::process::ExitCode::from(2);
+        }
+        Err(err) => err.exit(),
+    };
     let machine = c.json;
     let v = match run(c).await {
         Ok(Some(v)) => v,

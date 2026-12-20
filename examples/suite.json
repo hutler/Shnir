@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "project": "game",
+  "shnir": {
+    "instance": "diagnostics",
+    "origin": "https://127.0.0.1:7444",
+    "project_id": "tide"
+  },
+  "smelter": {
+    "instance": "lab",
+    "origin": "https://ci.example.org",
+    "project": "tide"
+  },
+  "lode": {
+    "instance": "source",
+    "origin": "https://lode.example.org",
+    "depot": "game",
+    "branch": "main"
+  }
+}

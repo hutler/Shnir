@@ -18,6 +18,7 @@ include!(concat!(env!("OUT_DIR"), "/assets.rs"));
 #[derive(Clone)]
 pub struct Server {
     pub app: App,
+    pub ue_projects: std::sync::Arc<[String]>,
     pub limits: std::sync::Arc<tokio::sync::Mutex<BTreeMap<String, (f64, std::time::Instant)>>>,
 }
 fn header<'a>(h: &'a HeaderMap, name: &str) -> &'a str {
@@ -103,6 +104,17 @@ async fn dispatch(s: &Server, r: Request) -> Result<Response> {
         if origin != format!("https://{host}").as_str() {
             return Err(DENY);
         }
+    }
+    if let ["ue", p] = segments
+        && method == "POST"
+    {
+        if !s.ue_projects.iter().any(|name| name == p) {
+            return Err(MISSING);
+        }
+        if header(h, "content-type").split(';').next() != Some("application/octet-stream") {
+            return Err(Fault(415, "unsupported_type"));
+        }
+        return Ok(Json(crate::unreal::receive(s, p, body).await?).into_response());
     }
     if method == "POST" && segments == ["session"] {
         let input = parse(body).await?;

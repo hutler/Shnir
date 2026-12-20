@@ -1,0 +1,2 @@
+using UnrealBuildTool;
+public class Probe:ModuleRules { public Probe(ReadOnlyTargetRules t):base(t){PCHUsage=PCHUsageMode.UseExplicitOrSharedPCHs; PublicDependencyModuleNames.AddRange(new[]{"Core","CoreUObject","Engine"});} }

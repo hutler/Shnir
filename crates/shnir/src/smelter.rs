@@ -61,14 +61,31 @@ fn sources(plan: &V, commit: Option<String>) -> Result<Vec<V>> {
             Some("lode") => {
                 let u = url::Url::parse(s["url"].as_str().context("missing Lode origin")?)?;
                 ensure!(
-                    u.scheme() == "https"
+                    (u.scheme() == "https"
+                        || (u.scheme() == "http" && u.host_str() == Some("127.0.0.1")))
                         && u.username().is_empty()
                         && u.password().is_none()
                         && u.query().is_none()
                         && u.fragment().is_none(),
                     "invalid Lode origin"
                 );
-                result.push(json!({"root":root,"kind":"lode","revision":revision.parse::<u64>()?,"instance":u.host_str(),"depot":u.path().trim_matches('/')}));
+                // This is a snapshot only. Never fetch the URL from a plan.
+                let mut src = json!({"root":root,"kind":"lode","revision":revision.parse::<u64>()?,"instance":u.host_str(),"depot":u.path().trim_matches('/')});
+                if let Some(port) = u.port() {
+                    src["port"] = json!(port)
+                }
+                if let Some(branch) = s["branch"].as_str() {
+                    src["branch"] = json!(branch)
+                }
+                if !s["shelf"].is_null() {
+                    src["shelf_id"] = json!(s["shelf"]["id"].as_u64().context("missing shelf id")?);
+                    src["shelf_version"] = json!(
+                        s["shelf"]["version"]
+                            .as_u64()
+                            .context("missing shelf version")?
+                    );
+                }
+                result.push(src);
             }
             _ => bail!("unsupported source"),
         }
@@ -94,6 +111,7 @@ pub async fn import(
     instance: &str,
     ci_project: &str,
     commit: Option<String>,
+    lode: &V,
 ) -> Result<V> {
     ensure!(
         id(instance) && id(p) && id(ci_project),
@@ -215,6 +233,37 @@ pub async fn import(
             .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
     let mut manifest = json!({"schema_version":1,"build_id":bid,"platform":if package.ends_with(".exe"){"windows-x64"}else{"unknown"},"release":build["engine"].as_str().unwrap_or("unknown"),"ci":{"provider":"smelter","instance":instance,"project":ci_project,"run_id":run,"attempt_id":attempt},"package":{"name":package,"size":size,"sha256":sha},"modules":modules,"sources":sources(&pipeline["plan"],commit)?,"report_sha256":report_sha,"plan_hash":pipeline["plan"]["config_hash"]});
     // Optional historical channel assignment exported by the trusted publisher.
+    if !lode.is_null() {
+        if pipeline["plan"]["sources"]
+            .as_array()
+            .is_none_or(|sources| {
+                let mut lode = sources.iter().filter(|s| s["kind"] == "lode").peekable();
+                lode.peek().is_none()
+                    || lode.any(|s| {
+                        !s["url"]
+                            .as_str()
+                            .is_some_and(|url| url.starts_with("https://"))
+                    })
+            })
+        {
+            return Ok(json!({"error":{"code":"lode_source_mismatch"}}));
+        }
+        let origin = url::Url::parse(lode["origin"].as_str().context("missing Lode origin")?)?;
+        for source in manifest["sources"]
+            .as_array()
+            .context("sources")?
+            .iter()
+            .filter(|s| s["kind"] == "lode")
+        {
+            if source["instance"].as_str() != origin.host_str()
+                || source["port"].as_u64() != origin.port().map(u64::from)
+                || source["depot"] != lode["depot"]
+                || source["branch"] != lode["branch"]
+            {
+                return Ok(json!({"error":{"code":"lode_source_mismatch"}}));
+            }
+        }
+    }
     if root.join("channel.json").try_exists()? {
         let channel = json_file("channel.json")?;
         ensure!(

@@ -7,10 +7,13 @@ import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 const sha=p=>createHash('sha256').update(readFileSync(p)).digest('hex')
 const json=(p,v)=>writeFileSync(p,JSON.stringify(v,null,2))
-const root=resolve('target/tide'),src=resolve('target/pilot/examples/scene')
+const suite=process.env.SHNIR_TEST_LODE==='1'
+const root=resolve(suite?'target/suite':'target/tide'),src=resolve('target/pilot/examples/scene')
 const tool=process.env.CMAKE || 'cmake'
 assert.equal(readFileSync(join(src,'main.cpp'),'utf8').split('\n').findIndex(line=>line.includes('RaiseException('))+1,100)
-assert.match(readFileSync('target/pilot/Cargo.toml','utf8'),/version = "1\.0\.6"/)
+const versions={'07dbdd9e70b7c878449f2b42f512ecac442b3bee':'1.0.6','e90867659282b2d54b9c1ba4bac2f4bd64592d6b':'1.2.0'}
+const pin=process.env.SHNIR_TEST_SMELTER_PIN||'07dbdd9e70b7c878449f2b42f512ecac442b3bee'
+assert(versions[pin]&&readFileSync('target/pilot/Cargo.toml','utf8').includes('version = "'+versions[pin]+'"'))
 function build(dir){
   mkdirSync(dir,{recursive:true})
   const run=(...args)=>execFileSync(tool,args,{windowsHide:true,stdio:'inherit'})
@@ -21,11 +24,21 @@ build(root)
 build(join(root,'other'))
 const exe=join(root,'scene.exe')
 const h=await setup()
+let depot,revision
 const {cli,serverDir,dir,bin}=h
 const config=join(serverDir,'tide.yml'),manifest=join(dir,'test.json')
 try{
+  if(suite){
+    const {setupLode}=await import('../target/pilot/tests/lode.mjs')
+    depot=await setupLode(join(root,'depot'),writer=>{
+      writeFileSync(join(writer,'scene.exe'),readFileSync(exe))
+      writeFileSync(join(writer,'main.cpp'),readFileSync(join(src,'main.cpp')))
+    })
+    Object.assign(process.env,depot.env)
+    revision=depot.cli(depot.writer,'log','--depot','game','--branch','main','-n','1').revisions[0].rev
+  }
   json(join(serverDir,'projects.json'),{projects:[{name:'tide',file:'tide.yml'}]})
-  json(config,{version:1,jobs:{tide:{command:[bin('smelter-game'),manifest],artifacts:['scene.exe','game.jsonl','junit.xml','crash.dmp'],timeout_secs:180}}})
+  json(config,{version:1,...(depot?{sources:[{kind:'lode',url:depot.url,branch:'main',path:'assets'}]}:{}),jobs:{tide:{command:[bin('smelter-game'),manifest],artifacts:['scene.exe','game.jsonl','junit.xml','crash.dmp'],timeout_secs:180}}})
   await h.startServer()
   h.startAgent('tide')
   for(const [name,mode] of [['one','crash'],['two','crash'],['slow','timeout']]){
@@ -33,7 +46,7 @@ try{
     mkdirSync(dest,{recursive:true})
     json(manifest,{engine:'Tide 1.0',scene:'Cove',camera:'harbor',seed:42,time_ms:1000,settings:'640x360',warmup:5,
       assets:[{path:join(src,'tide.hlsl'),sha256:sha(join(src,'tide.hlsl'))}],
-      build:[[process.execPath,'-e','require("node:fs").copyFileSync(process.argv[1],"scene.exe")',exe]],
+      build:[[process.execPath,'-e','require("node:fs").copyFileSync(process.argv[1],"scene.exe")',suite?'assets/scene.exe':exe]],
       ...JSON.parse(readFileSync(join(root,'out/toolchain.json'))),game:['./scene.exe',mode,'cpu'],package:'scene.exe',
       timeout_secs:mode==='timeout'?1:25,gpu:'software',driver:'software',max_diff:0.001,max_bytes:32*1024*1024})
     const start=cli('start','tide')
@@ -46,13 +59,35 @@ try{
     assert(!files.some(f=>f.path.endsWith('.pdb')))
     json(join(dest,'report.json'),report)
     json(join(dest,'artifacts.json'),files)
-    json(join(dest,'plan.json'),cli('details',start.pipeline_id||start.id))
+    const plan=cli('details',start.pipeline_id||start.id)
+    if(suite)assert.equal(plan.plan.sources[0].revision,String(revision))
+    json(join(dest,'plan.json'),plan)
     for(const f of files.filter(f=>['scene.exe','game.jsonl','crash.dmp'].includes(f.path))){
-      const p=join(dest,f.path)
+      const p=join(dir,name+'-'+f.path)
       cli('download',id,f.path,'--out',p)
       assert.equal(sha(p),f.sha256)
+      writeFileSync(join(dest,f.path),readFileSync(p))
       assert.equal(f.attempt_id,report.attempt_id)
     }
     console.log(name,id,report.attempt_id,report.build.sha256,report.dump?.sha256)
   }
-}finally{await h.cleanup()}
+  if(suite){
+    const head=depot.advance().rev
+    assert(head>revision)
+    json(join(root,'pin.json'),{revision,head})
+    const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('LODE_')))
+    execFileSync(process.execPath,['tests/pilot.mjs'],{env,stdio:'inherit',windowsHide:true})
+    const evidence=JSON.parse(readFileSync(join(root,'evidence.json')))
+    assert.equal(evidence.revision,revision)
+    assert.equal(evidence.file,'main.cpp')
+    assert.equal(evidence.sha256,sha(exe))
+    const checkout=join(dir,'pinned')
+    depot.cli(dir,'checkout',depot.url,checkout)
+    depot.cli(checkout,'update','--rev',String(evidence.revision))
+    assert.equal(sha(join(checkout,'scene.exe')),sha(exe))
+    assert.equal(sha(join(checkout,'main.cpp')),sha(join(src,'main.cpp')))
+    const line=readFileSync(join(checkout,evidence.file),'utf8').split('\n')[evidence.line-1]
+    assert(line.includes('RaiseException('))
+    console.log('Lode head',head,'pinned package and source verified at',revision)
+  }
+}finally{await h.cleanup();await depot?.cleanup()}

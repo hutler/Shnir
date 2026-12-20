@@ -9,9 +9,10 @@ import {setTimeout as sleep} from 'node:timers/promises'
 import {createInterface} from 'node:readline'
 import {chromium} from '../web/node_modules/playwright-core/index.mjs'
 
-const pin='07dbdd9e70b7c878449f2b42f512ecac442b3bee'
+const pin=process.env.SHNIR_TEST_SMELTER_PIN||'07dbdd9e70b7c878449f2b42f512ecac442b3bee'
 const exe=resolve(process.env.SHNIR_EXE||'target/debug/shnir.exe')
-const root=resolve('target/tide')
+const suite=process.env.SHNIR_TEST_LODE==='1'
+const root=resolve(suite?'target/suite':'target/tide')
 const tmp=mkdtempSync(resolve('target/a4-')),data=join(tmp,'data')
 const reserve=createServer().listen(0,'127.0.0.1')
 await once(reserve,'listening')
@@ -37,7 +38,13 @@ async function start(){
  server=spawn(exe,args(null,'serve','--listen',host),{windowsHide:true,stdio:'inherit',env:{...process.env,SHNIR_SMELTER_INSTANCE:'lab',SHNIR_SMELTER_HOST:'ci.example.org'}})
  await until(()=>run('admin','whoami').status===0)
 }
-const imported=(dir)=>['import','smelter','tide',join(root,dir),'--instance','lab','--source-commit',pin]
+const profile=join(tmp,'profile.json')
+const mapping=JSON.parse(readFileSync('examples/suite.json'))
+mapping.shnir.origin=url
+// Loopback Smelter fixture uses an ephemeral HTTP depot. Omit production TLS mapping.
+delete mapping.lode
+writeFileSync(profile,JSON.stringify(mapping))
+const imported=(dir)=>['import','smelter','tide',join(root,dir),...suite?['--profile',profile]:['--instance','lab'],'--source-commit',pin]
 const upload=(id,path)=>['symbols','upload','tide',id,join(root,path)]
 const trace=id=>cli('reader','stacktrace','tide',id)
 const issues=()=>cli('reader','issues','list','tide').items
@@ -47,6 +54,14 @@ try{
  cli('admin','projects','create','tide','Tide')
  for(const role of ['reader','operator','agent','publisher']){
   cli('admin','token','issue','tide',role,role,'--out',key(role),...role==='agent'?['--owner','qa']:[])
+ }
+ if(suite){
+   const mismatch=JSON.parse(readFileSync('examples/suite.json'))
+   writeFileSync(profile,JSON.stringify({...mapping,lode:mismatch.lode}))
+   const rejected=run('publisher',...imported('one'))
+   assert.notEqual(rejected.status,0)
+   assert.equal(JSON.parse(rejected.stdout).error.code,'lode_source_mismatch')
+   writeFileSync(profile,JSON.stringify(mapping))
  }
  const one=cli('publisher',...imported('one'))
  const {event_id:e,build_id:b}=one
@@ -120,8 +135,19 @@ try{
  const evidence=ctx.facts.find(f=>f.source==='build').value
  assert.equal(detail.count,2);assert.equal(frame.line,100)
  assert.equal(evidence.ci.attempt_id,build.ci.attempt_id)
- assert.equal(build.sources[0].commit,pin)
- assert.equal(build.channel,undefined);assert.equal(build.has_lode,false)
+ assert.equal(build.sources.find(s=>s.kind==='git').commit,pin)
+ assert.equal(build.channel,undefined);assert.equal(build.has_lode,suite)
+ if(suite){
+   const source=build.sources.find(s=>s.kind==='lode')
+   const fixed=JSON.parse(readFileSync(join(root,'pin.json')))
+   assert.equal(source.revision,fixed.revision)
+   assert(fixed.head>source.revision)
+   assert.equal(source.depot,'game')
+   assert.equal(source.branch,'main')
+   assert.equal(evidence.sources.find(s=>s.kind==='lode').revision,fixed.revision)
+   assert(!ctx.missing.includes('no_lode_revision'))
+   writeFileSync(join(root,'evidence.json'),JSON.stringify({revision:source.revision,file:frame.file,line:frame.line,sha256:build.package.sha256}))
+ }
  assert(ctx.missing.includes('no_channel'))
  assert.equal(ctx.missing.includes('stack_incomplete'),stack.stack_complete===false)
  assert.equal(build.run_url,'https://ci.example.org/api/v1/runs/'+build.ci.run_id+'/game')

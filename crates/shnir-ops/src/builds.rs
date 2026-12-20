@@ -77,7 +77,39 @@ fn validate(v: &mut V) -> Result<()> {
                 }
             }
             Some("lode") => {
-                only(s, &["kind", "root", "instance", "depot", "revision"])?;
+                only(
+                    s,
+                    &[
+                        "kind",
+                        "root",
+                        "instance",
+                        "depot",
+                        "revision",
+                        "branch",
+                        "port",
+                        "shelf_id",
+                        "shelf_version",
+                    ],
+                )?;
+                if let Some(branch) = s.get("branch") {
+                    let b = branch.as_str().ok_or(BAD)?;
+                    if b.len() > 128 || !b.split('/').all(id) {
+                        return Err(BAD);
+                    }
+                }
+                if let Some(port) = s.get("port")
+                    && !port.as_u64().is_some_and(|x| (1..=65535).contains(&x))
+                {
+                    return Err(BAD);
+                }
+                if s.get("shelf_id").is_some() != s.get("shelf_version").is_some() {
+                    return Err(BAD);
+                }
+                for k in ["shelf_id", "shelf_version"] {
+                    if s.get(k).is_some() && s[k].as_u64().unwrap_or_default() == 0 {
+                        return Err(BAD);
+                    }
+                }
                 req(s, "instance")?;
                 req(s, "depot")?;
                 s["revision"].as_u64().ok_or(BAD)?;
