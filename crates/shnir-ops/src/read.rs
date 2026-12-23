@@ -199,6 +199,12 @@ impl App {
                     data["tags"] = json!({});
                     data["breadcrumbs"] = json!([]);
                 }
+                if data["kind"] == "performance" {
+                    let bins: [u64; 17] =
+                        serde_json::from_value(data["performance"]["bins"].clone())
+                            .map_err(|_| BAD)?;
+                    data["frame_summary"] = shnir_core::frame_summary(&bins);
+                }
                 let crumbs = data["breadcrumbs"].as_array().cloned().unwrap_or_default();
                 if name == "get_context" {
                     let rev: i64 = scalar("SELECT revision FROM issues WHERE project=? AND id=?")
@@ -282,6 +288,12 @@ fn context(args: &V, v: &V, source: &str, start: usize, key: &str) -> Result<V> 
     }
     if v["game"].is_object() {
         facts.push(("game", v["game"].clone()));
+    }
+    if v["kind"] == "hang" && v["episode_id"].is_string() {
+        facts.push((
+            "heartbeat",
+            json!({"episode_id":v["episode_id"],"signal":"suspected_hang"}),
+        ));
     }
     if v["component"] == "unreal"
         && v["event_id"]

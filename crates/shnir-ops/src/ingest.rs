@@ -62,7 +62,10 @@ impl App {
         if !shnir_protocol::event(v) {
             return Err(BAD);
         }
-        let session = matches!(v["kind"].as_str(), Some("session_start" | "session_end"));
+        let session = matches!(
+            v["kind"].as_str(),
+            Some("session_start" | "session_end" | "performance")
+        ) || (v["kind"] == "recovered" && v["episode_id"].is_string());
         if session {
             req(v, "session_id")?;
             req(v, "build_id")?;

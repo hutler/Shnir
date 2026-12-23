@@ -1,6 +1,19 @@
 {
   "type": "object",
   "properties": {
+    "episode_id": {"type":"string","pattern":"^[a-f0-9]{32}$"},
+    "performance": {
+      "type":"object","additionalProperties":false,
+      "required":["origin","index","duration_ms","bins","peak_ram_mib","peak_vram_mib"],
+      "properties":{
+        "origin":{"enum":["ci","session"]},
+        "index":{"type":"integer","minimum":0,"maximum":4294967295},
+        "duration_ms":{"const":10000},
+        "bins":{"type":"array","minItems":17,"maxItems":17,"items":{"type":"integer","minimum":0,"maximum":1000000}},
+        "peak_ram_mib":{"type":["integer","null"],"minimum":0,"maximum":16777216},
+        "peak_vram_mib":{"type":["integer","null"],"minimum":0,"maximum":16777216}
+      }
+    },
     "game": {
       "type": "object",
       "minProperties": 1,
@@ -41,6 +54,7 @@
         "ensure",
         "hang",
         "recovered",
+        "performance",
         "feedback",
         "diagnostic",
         "session_start",
@@ -265,6 +279,14 @@
     "kind",
     "severity",
     "environment"
+  ],
+  "allOf": [
+    {
+      "if":{"properties":{"kind":{"const":"performance"}}},
+      "then":{"required":["performance","session_id","build_id"],"properties":{"severity":{"const":"info"}}},
+      "else":{"not":{"required":["performance"]}}
+    },
+    {"if":{"required":["episode_id"]},"then":{"required":["session_id","build_id"],"properties":{"kind":{"enum":["hang","recovered"]}}}}
   ],
   "if": {
     "properties": {

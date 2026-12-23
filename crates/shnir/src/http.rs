@@ -407,7 +407,7 @@ async fn dispatch(s: &Server, r: Request) -> Result<Response> {
         }
         ("POST", ["projects", p, "events", e, "reprocess"]) => {
             app.check(&a, p, "write").await?;
-            if q("INSERT INTO jobs(project,id) SELECT project,id FROM events WHERE project=? AND id=? AND payload IS NOT NULL AND json_valid(payload) AND json_extract(payload,'$.kind') NOT IN ('session_start','session_end') ON CONFLICT(project,id) DO NOTHING").bind(p).bind(e).execute(app.db()).await?.rows_affected()==0{return Err(Fault(409,"not_reprocessable"))}
+            if q("INSERT INTO jobs(project,id) SELECT project,id FROM events WHERE project=? AND id=? AND payload IS NOT NULL AND json_valid(payload) AND json_extract(payload,'$.kind') NOT IN ('session_start','session_end','performance') AND NOT (json_extract(payload,'$.kind')='recovered' AND json_type(payload,'$.episode_id') IS NOT NULL) ON CONFLICT(project,id) DO NOTHING").bind(p).bind(e).execute(app.db()).await?.rows_affected()==0{return Err(Fault(409,"not_reprocessable"))}
             app.audit(&a, "reprocess", p, e).await?;
             json!({"queued":true})
         }

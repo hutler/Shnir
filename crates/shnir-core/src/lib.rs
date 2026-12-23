@@ -3,6 +3,30 @@ use regex::Regex;
 use serde_json::{Value as V, json};
 use sha2::{Digest, Sha256};
 use std::sync::LazyLock;
+/// Inclusive upper bounds. The final counter covers every longer frame.
+pub const FRAME_MS: [u32; 16] = [
+    4, 8, 12, 16, 17, 20, 25, 33, 34, 40, 50, 67, 100, 200, 500, 1000,
+];
+
+pub fn frame_summary(bins: &[u64; 17]) -> V {
+    let count: u64 = bins.iter().sum();
+    let rank = |percent: u64| {
+        if count == 0 {
+            return V::Null;
+        }
+        let target = (count * percent).div_ceil(100);
+        let mut sum = 0;
+        let i = bins
+            .iter()
+            .position(|v| {
+                sum += v;
+                sum >= target
+            })
+            .unwrap_or(16);
+        json!({"above_ms":i.checked_sub(1).map(|p|FRAME_MS[p]).unwrap_or(0),"through_ms":FRAME_MS.get(i)})
+    };
+    json!({"frames":count,"p50":rank(50),"p95":rank(95),"p99":rank(99)})
+}
 static SECRET: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?i)(?:bearer\s+|(?:password|passwd|secret|api[_-]?key|token|authorization|cookie)\s*[:=]\s*|https?://|shn_)[^\r\n]*|[\w.+-]+@[\w.-]+\.\w+"#).unwrap()
 });
@@ -99,6 +123,8 @@ pub fn sanitize(v: &mut V) {
             "exception",
             "tags",
             "game",
+            "performance",
+            "episode_id",
             "breadcrumbs",
             "attachments",
         ],

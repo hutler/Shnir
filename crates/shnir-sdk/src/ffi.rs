@@ -71,6 +71,14 @@ pub unsafe extern "C" fn shnir_call(
             8 => c.end_session().map(|_| ()),
             9 => c.crash(a, b).map(|_| ()),
             10 => c.start_with_id(a, b).map(|_| ()),
+            12 => c.start_monitor(a),
+            13 => c.frame_us(n),
+            14 => c.memory_mib(
+                (!a.is_empty()).then(|| a.parse()).transpose()?,
+                (!b.is_empty()).then(|| b.parse()).transpose()?,
+            ),
+            15 if n <= 1 => c.pause_monitor(n == 1),
+            16 => c.stop_monitor(),
             11 => {
                 // UE mirrors accepted values to its own crash context. Reject raw strings.
                 ensure!(

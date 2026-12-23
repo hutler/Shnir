@@ -24,6 +24,11 @@ public:
   // Generate a new 32-digit hex GUID for each game process. Share it with the native crash reporter.
   bool start_session(std::string_view channel,std::string_view guid){return call(SHNIR_START_WITH_ID,channel,guid);}
   bool end_session(){return call(SHNIR_END);}
+  bool start_monitor(std::string_view origin){return call(SHNIR_MONITOR,origin);}
+  bool frame_us(uint32_t us){return call(SHNIR_FRAME_US,{},{},us);}
+  bool memory_mib(std::string_view ram,std::string_view vram){return call(SHNIR_MEMORY_MIB,ram,vram);}
+  bool pause_monitor(bool paused){return call(SHNIR_PAUSE,{},{},paused?1:0);}
+  bool stop_monitor(){return call(SHNIR_STOP_MONITOR);}
   bool crash(std::string_view type,std::string_view message){return call(SHNIR_CRASH,type,message);}
   bool revoke(){return call(SHNIR_REVOKE);}
 };

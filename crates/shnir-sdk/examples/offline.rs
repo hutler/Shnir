@@ -19,7 +19,13 @@ fn main() -> anyhow::Result<()> {
     if matches!(args[3].as_str(), "clean" | "interrupted" | "crash") {
         sdk.start_session("qa")?;
         if args[3] == "clean" {
+            sdk.start_monitor("heartbeat")?;
+            sdk.frame_us(16667)?;
+            sdk.memory_mib(Some(512), None)?;
+            sdk.pause_monitor(true)?;
+            sdk.pause_monitor(false)?;
             sdk.end_session()?;
+            assert!(sdk.frame_us(1).is_err());
         } else if args[3] == "crash" {
             sdk.crash("SessionFault", "offline")?;
         }

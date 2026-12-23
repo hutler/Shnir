@@ -1,5 +1,6 @@
 //! Local-only SDK. Only the external reporter knows the server or credentials.
 mod ffi;
+mod monitor;
 use anyhow::{Context, Result, bail, ensure};
 use chrono::{SecondsFormat, Utc};
 use serde_json::{Value as V, json};
@@ -294,6 +295,7 @@ pub struct Client {
     build: String,
     active: Arc<AtomicBool>,
     session: Arc<std::sync::Mutex<Option<Launch>>>,
+    monitor: Arc<std::sync::Mutex<Option<monitor::Monitor>>>,
     game: Arc<std::sync::Mutex<serde_json::Map<String, V>>>,
 }
 impl Client {
@@ -333,6 +335,7 @@ impl Client {
             build: build.into(),
             active: Arc::new(AtomicBool::new(true)),
             session: Arc::default(),
+            monitor: Arc::default(),
             game: Arc::default(),
         })
     }
@@ -443,6 +446,7 @@ impl Client {
             .try_lock()
             .map_err(|_| anyhow::anyhow!("session_busy"))?;
         ensure!(current.is_some(), "no_session");
+        self.stop_monitor()?;
         let eid = self.record("session_end", "Exit", "", &[], current.as_ref())?;
         *current = None;
         Ok(eid)
@@ -484,6 +488,17 @@ impl Client {
         frames: &[String],
         launch: Option<&Launch>,
     ) -> Result<String> {
+        self.record_extra(event_kind, kind, message, frames, launch, V::Null)
+    }
+    fn record_extra(
+        &self,
+        event_kind: &str,
+        kind: &str,
+        message: &str,
+        frames: &[String],
+        launch: Option<&Launch>,
+        extra: V,
+    ) -> Result<String> {
         ensure!(
             id(kind)
                 && message.len() <= 1800
@@ -499,6 +514,7 @@ impl Client {
         let severity = match event_kind {
             "crash" => "fatal",
             "error" => "error",
+            "hang" => "warning",
             _ => "info",
         };
         let mut event = json!({"schema_version":1,"event_id":eid,"occurred_at":stamp(),"severity":severity,"kind":event_kind,"environment":"game","component":"sdk","build_id":self.build,"exception":{"type":kind,"message":message,"frames":frames},"breadcrumbs":ctx["crumbs"],"tags":ctx["tags"]});
@@ -517,7 +533,12 @@ impl Client {
             event["session_id"] = json!(s.id);
             event["channel"] = json!(s.channel)
         }
-        if event_kind.starts_with("session_") {
+        if event_kind == "performance" {
+            event["performance"] = extra;
+        } else if matches!(event_kind, "hang" | "recovered") {
+            event["episode_id"] = extra;
+        }
+        if event_kind.starts_with("session_") || matches!(event_kind, "performance" | "recovered") {
             event.as_object_mut().unwrap().remove("exception");
             event.as_object_mut().unwrap().remove("breadcrumbs");
         }
@@ -534,6 +555,7 @@ impl Client {
         Ok(eid)
     }
     pub fn revoke(&self) -> Result<()> {
+        self.stop_monitor()?;
         self.queue.revoke()
     }
     // Capture commits before returning. Flush never performs a network operation.
@@ -543,6 +565,7 @@ impl Client {
         Ok(())
     }
     pub fn shutdown(self) -> Result<()> {
+        self.stop_monitor()?;
         self.active.store(false, Ordering::Release);
         self.flush(Duration::from_secs(1))
     }

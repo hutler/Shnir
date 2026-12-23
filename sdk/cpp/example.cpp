@@ -11,7 +11,11 @@ int main(int argc,char **argv){
   std::string mode(argv[3]);
   if(mode=="clean" || mode=="interrupted" || mode=="crash"){
     if(!sdk.start_session("qa"))return 8;
-    if(mode=="clean")return sdk.end_session()?0:9;
+    if(mode=="clean"){
+      if(!sdk.start_monitor("heartbeat") || !sdk.frame_us(16667) || !sdk.memory_mib("512","") ||
+         !sdk.pause_monitor(true) || !sdk.pause_monitor(false))return 11;
+      return sdk.end_session() && !sdk.frame_us(1)?0:9;
+    }
     if(mode=="crash")return sdk.crash("SessionFault","offline")?0:10;
     return 0;
   }

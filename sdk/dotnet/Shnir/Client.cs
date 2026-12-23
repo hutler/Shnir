@@ -56,6 +56,11 @@ public sealed class Client : SafeHandle
     public bool Flush(uint ms)=>Call(4,timeout:ms);
     public bool StartSession(string channel)=>Call(7,channel);
     public bool EndSession()=>Call(8);
+    public bool StartMonitor(string origin)=>Call(12,origin);
+    public bool FrameUs(uint us)=>!IsInvalid && !IsClosed && shnir_call(this,13,default,default,us)==0;
+    public bool MemoryMiB(uint? ram,uint? vram)=>Call(14,ram?.ToString(System.Globalization.CultureInfo.InvariantCulture)??"",vram?.ToString(System.Globalization.CultureInfo.InvariantCulture)??"");
+    public bool PauseMonitor(bool paused)=>Call(15,timeout:paused?1u:0u);
+    public bool StopMonitor()=>Call(16);
     public bool Crash(string type,string message)=>Call(9,type,message);
     public bool Revoke()=>Call(5);
     public bool Capture(Exception e)

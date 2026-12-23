@@ -70,6 +70,10 @@ pub fn event(v: &V) -> bool {
         validator(&serde_json::from_str(include_str!("../../../schemas/v1/event.json")).unwrap())
     });
     CHECK.is_valid(v)
+        && (v["kind"] != "performance"
+            || v["performance"]["bins"]
+                .as_array()
+                .is_some_and(|bins| bins.iter().all(V::is_u64)))
         && chrono::DateTime::parse_from_rfc3339(v["occurred_at"].as_str().unwrap_or_default())
             .is_ok()
 }
