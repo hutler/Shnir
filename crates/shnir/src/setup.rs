@@ -141,6 +141,18 @@ fn inspect(path: &Path, action: &str) -> Result<V> {
     ensure!(result.status.success(), "candidate_failed");
     Ok(serde_json::from_slice(&result.stdout)?)
 }
+// Only owns the fresh randomly named directory created in this process.
+#[derive(Default)]
+struct Pending(Option<PathBuf>);
+impl Drop for Pending {
+    fn drop(&mut self) {
+        if let Some(dir) = self.0.take()
+            && fs::remove_dir_all(&dir).is_err()
+        {
+            eprintln!("Inactive candidate needs owner cleanup");
+        }
+    }
+}
 fn execute(root: &Path, o: &Options) -> Result<V> {
     ensure!(root.is_absolute(), "absolute_root_required");
     let key = fs::read(&o.public_key)?;
@@ -165,7 +177,10 @@ fn execute(root: &Path, o: &Options) -> Result<V> {
         (files, fingerprint) = snapshot(&from)?;
     } else if root.try_exists()? {
         ensure!(
-            root.symlink_metadata()?.is_dir() && fs::read_dir(root)?.next().is_none(),
+            root.symlink_metadata()?.is_dir()
+                && fs::read_dir(root)?
+                    .all(|entry| entry.is_ok_and(|e| e.file_name() == "setup.lock"
+                        && e.file_type().is_ok_and(|t| t.is_file()))),
             "unmanaged_root"
         );
     }
@@ -234,12 +249,14 @@ fn execute(root: &Path, o: &Options) -> Result<V> {
     if !before.is_null() {
         before["snapshot"] = json!(fingerprint)
     }
+    let mut pending = Pending::default();
     let next = if rollback {
         previous.clone()
     } else {
         let name = uid();
         let dst = root.join(&name);
         private_dir(&dst)?;
+        pending.0 = Some(dst.clone());
         for path in manifest["files"]
             .as_object()
             .context("invalid_package")?
@@ -285,6 +302,7 @@ fn execute(root: &Path, o: &Options) -> Result<V> {
     let tmp = root.join(format!("{}.tmp", uid()));
     secret_file(&tmp, &serde_json::to_vec(&state)?)?;
     fs::rename(tmp, selector)?;
+    pending.0 = None;
     #[cfg(unix)]
     File::open(root)?.sync_all()?;
     Ok(json!({"status":"activated","changed":true,"current":next,"previous":before}))

@@ -12,7 +12,7 @@ import {chromium} from '../web/node_modules/playwright-core/index.mjs'
 const pin=process.env.SHNIR_TEST_SMELTER_PIN||'07dbdd9e70b7c878449f2b42f512ecac442b3bee'
 const exe=resolve(process.env.SHNIR_EXE||'target/debug/shnir.exe')
 const suite=process.env.SHNIR_TEST_LODE==='1'
-const root=resolve(suite?'target/suite':'target/tide')
+const root=resolve(suite?(process.env.SHNIR_SUITE_ROUND==='2'?'target/suite-again':'target/suite'):'target/tide')
 const tmp=mkdtempSync(resolve('target/a4-')),data=join(tmp,'data')
 const reserve=createServer().listen(0,'127.0.0.1')
 await once(reserve,'listening')

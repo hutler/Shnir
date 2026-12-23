@@ -12,6 +12,7 @@ jobs:
     timeout-minutes: 45
     env:
       SHNIR_MODE: release
+      CARGO_PROFILE_DEV_DEBUG: '0'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,6 +35,7 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
       - run: npm --prefix web ci
       - run: npm --prefix web run build
+      - run: cargo fetch --locked
       - run: cargo build --locked --workspace --release
       - name: Sign, verify, extract and test offline
         shell: pwsh
@@ -86,3 +88,38 @@ jobs:
             target/kit/shnir-*.tar.gz*
             target/kit/trust.pub
           if-no-files-found: warn
+      - uses: actions/checkout@v4
+        with:
+          repository: hutler/UmpaLumpaCDCI
+          ref: e90867659282b2d54b9c1ba4bac2f4bd64592d6b
+          path: target/pilot
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: hutler/Lode
+          ref: 4beae06d2e43b2ebb720d4470fdaa0d449f22c64
+          path: target/depot
+          persist-credentials: false
+      - name: Prepare disposable Lode and Smelter peers
+        run: |
+          npm --prefix target/pilot/web ci
+          npm --prefix target/pilot/web run build
+          cargo build --locked --workspace --manifest-path target/pilot/Cargo.toml
+          cargo build --locked --manifest-path target/depot/lode/Cargo.toml -p lode-cli -p loded
+      - name: Run two isolated Tide pilots against the extracted server
+        shell: pwsh
+        env:
+          SHNIR_TEST_LODE: '1'
+          SHNIR_TEST_SMELTER_PIN: e90867659282b2d54b9c1ba4bac2f4bd64592d6b
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $suffix = if ($IsWindows) { '.exe' } else { '' }
+          $depot = (Resolve-Path target/depot/lode/target/debug).Path
+          $env:PATH = $depot + [IO.Path]::PathSeparator + $env:PATH
+          $env:LODED = Join-Path $depot "loded$suffix"
+          $env:SHNIR_EXE = (Resolve-Path "target/unpacked/package/payload/shnir$suffix").Path
+          foreach ($n in 1,2) {
+            $env:SHNIR_SUITE_ROUND = "$n"
+            node tests/tide.mjs
+          }
