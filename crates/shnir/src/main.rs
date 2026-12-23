@@ -90,10 +90,19 @@ enum Command {
         profile: Option<PathBuf>,
         #[arg(long, conflicts_with = "listen")]
         online: bool,
+        /// Explicitly check one external service. Never forwards the Shnir credential.
+        #[arg(long, value_parser=["smelter","lode"], requires_all=["online","profile"])]
+        peer: Option<String>,
+        #[arg(long, requires = "peer")]
+        peer_token_file: Option<PathBuf>,
         #[arg(long)]
         listen: Option<SocketAddr>,
     },
     Whoami,
+    /// Project queue and last 50 audit records, without payloads or credentials.
+    Maintenance {
+        project: String,
+    },
     Capabilities,
     Mcp,
     Projects {
@@ -241,6 +250,17 @@ enum Projects {
 }
 #[derive(Subcommand)]
 enum Token {
+    /// Manage an existing read-only agent owned by this maintainer.
+    Maintain {
+        project: String,
+        actor: String,
+        #[arg(long)]
+        approve: String,
+        #[arg(long, required_unless_present = "revoke", conflicts_with = "revoke")]
+        out: Option<PathBuf>,
+        #[arg(long)]
+        revoke: bool,
+    },
     Issue {
         project: String,
         actor: String,
@@ -541,10 +561,14 @@ async fn run(c: Cli) -> Result<Option<V>> {
             ref sdk,
             ref project,
             ref profile,
+            ref peer,
+            ref peer_token_file,
             online,
             listen,
         } => {
-            return Ok(Some(if let Some(dir) = sdk {
+            return Ok(Some(if let (Some(name), Some(file)) = (peer, profile) {
+                doctor::peer(&c, name, file, peer_token_file.as_deref()).await
+            } else if let Some(dir) = sdk {
                 doctor::sdk(&c, dir, project.as_deref().unwrap_or_default())
             } else {
                 doctor::check(&c, profile.as_deref(), online, listen).await
@@ -674,6 +698,10 @@ async fn run(c: Cli) -> Result<Option<V>> {
             ));
         }
         Whoami => get("/access"),
+        Maintenance { project } => {
+            ensure!(shnir_protocol::id(&project),"invalid project");
+            get(&format!("/projects/{project}/maintenance"))
+        },
         Capabilities => get("/capabilities"),
         Cleanup { apply } => post("/cleanup").json(&json!({"dry_run":!apply})),
         Stats { project } => get(&format!("/projects/{project}/stats")),
@@ -687,6 +715,18 @@ async fn run(c: Cli) -> Result<Option<V>> {
                 .json(&json!({"archived":!restore})),
         },
         Token { action } => match action {
+            self::Token::Maintain {project,actor,approve,out,revoke} => {
+                ensure!(shnir_protocol::id(&project) && shnir_protocol::id(&actor) && actor==approve,"check project and approval");
+                if let Some(path)=out {
+                    ensure!(matches!(path.symlink_metadata(),Err(e) if e.kind()==std::io::ErrorKind::NotFound),"output exists or inaccessible");
+                    let parent=path.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+                    let probe=parent.join(format!(".shnir-write-{}",uid()));
+                    secret_file(&probe,b"")?;
+                    fs::remove_file(probe)?;
+                    save=Some(path);
+                }
+                post(&format!("/projects/{project}/maintenance")).json(&json!({"actor_id":actor,"approve":approve,"action":if revoke{"revoke"}else{"rotate_key"}}))
+            }
             self::Token::Issue {
                 project,
                 actor,

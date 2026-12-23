@@ -24,6 +24,86 @@ fn fail(mut result: V, code: &str, next: &str) -> V {
     result["error"] = json!({"code":code,"next":next});
     result
 }
+/// The profile is untrusted. Credentials and the expected origin come from the operator.
+pub async fn peer(c: &Cli, name: &str, file: &Path, token: Option<&Path>) -> V {
+    let mut out =
+        json!({"schema_version":1,"product":name,"mode":"online","changed":false,"ok":true});
+    let Ok(profile) = profile_from_file(file) else {
+        return fail(out, "invalid_profile", "validate_suite_v1");
+    };
+    let Some(origin) = profile[name]["origin"].as_str() else {
+        return fail(out, "not_configured", "check_optional_service");
+    };
+    if origin.trim_end_matches('/') != c.server.trim_end_matches('/') {
+        return fail(out, "origin_mismatch", "verify_server_and_profile");
+    }
+    let Some(ca) =
+        c.ca.as_ref()
+            .and_then(|path| fs::read(path).ok())
+            .and_then(|bytes| reqwest::Certificate::from_pem(&bytes).ok())
+    else {
+        return fail(out, "invalid_ca", "supply_peer_ca");
+    };
+    let Ok(client) = Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .tls_built_in_root_certs(false)
+        .add_root_certificate(ca)
+        .timeout(Duration::from_secs(8))
+        .build()
+    else {
+        return fail(out, "invalid_client_config", "check_tls");
+    };
+    let endpoint = if name == "smelter" { "access" } else { "info" };
+    let mut request = client.get(format!(
+        "{}/api/v1/{endpoint}",
+        origin.trim_end_matches('/')
+    ));
+    if name == "smelter" {
+        let Some(key) = token
+            .and_then(|path| fs::read_to_string(path).ok())
+            .filter(|s| !s.trim().is_empty() && !s.trim().starts_with("shn_"))
+        else {
+            return fail(out, "peer_token_required", "supply_smelter_reader_token");
+        };
+        request = request.bearer_auth(key.trim());
+    } else if token.is_some() {
+        return fail(out, "unexpected_credential", "omit_peer_token");
+    }
+    let Ok(mut response) = request.send().await else {
+        return fail(out, "unavailable", "check_peer_tls_and_network");
+    };
+    match response.status().as_u16() {
+        200 => (),
+        401 | 403 => return fail(out, "access_denied", "verify_peer_credential"),
+        500..=599 => return fail(out, "unavailable", "check_peer_health"),
+        _ => return fail(out, "incompatible_response", "verify_peer_api_v1"),
+    }
+    let mut bytes = Vec::new();
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) if bytes.len() + chunk.len() <= 32768 => {
+                bytes.extend_from_slice(&chunk)
+            }
+            Ok(None) => break,
+            _ => return fail(out, "incompatible_response", "check_peer_response"),
+        }
+    }
+    let body: V = serde_json::from_slice(&bytes).unwrap_or_default();
+    if name == "lode" {
+        if body["api_version"] != "1" || !body["server_version"].is_string() {
+            return fail(out, "unsupported_version", "verify_lode_api_v1");
+        }
+        out["check"] = json!("info");
+    } else {
+        if body["role"] != "reader" || !body["ai"].is_boolean() {
+            return fail(out, "incompatible_response", "verify_smelter_reader_access");
+        }
+        out["check"] = json!("reader_access");
+    }
+    out["api_version"] = json!(1);
+    out
+}
 pub async fn check(c: &Cli, profile: Option<&Path>, online: bool, listen: Option<SocketAddr>) -> V {
     let mut result = json!({"schema_version":1,"product":"shnir","client_version":env!("CARGO_PKG_VERSION"),"mode":if online{"online"}else{"local"},"ok":true,"changed":false});
     let mut project = None;

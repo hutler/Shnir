@@ -356,6 +356,8 @@ async fn dispatch(s: &Server, r: Request) -> Result<Response> {
             json!({"archived":archived})
         }
         ("POST", ["projects", p, "credentials"]) => app.issue_key(&a, p, &v).await?,
+        ("GET", ["projects", p, "maintenance"]) => app.maintenance(&a, p).await?,
+        ("POST", ["projects", p, "maintenance"]) => app.maintain_agent(&a, p, &v).await?,
         ("DELETE", ["projects", p, "credentials", actor]) if a.allow("admin") => {
             if q("UPDATE keys SET revoked=1 WHERE project=? AND actor=? AND role!='admin'")
                 .bind(p)

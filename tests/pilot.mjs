@@ -72,6 +72,7 @@ try{
  assert.equal(before.status,'partial')
  assert(!before.frames.some(f=>f.line))
  assert.equal(issues()[0].count,1)
+ const original=event(e).build
  const input=join(tmp,'before.json')
  writeFileSync(input,JSON.stringify({project_id:'tide',issue_id:issues()[0].issue_id}))
  const partialContext=cli('agent','op','get_context','--input',input)
@@ -182,6 +183,10 @@ try{
  cli('publisher','builds','assign','tide',two.build_id,'qa')
  const historical=cli('reader','builds','show','tide',b)
  assert.equal(historical.assignments[0].channel,'qa')
+ assert.deepEqual(historical.sources,original.sources)
+ assert.deepEqual(historical.ci,original.ci)
+ assert.equal(historical.package.sha256,original.package.sha256)
+ assert.deepEqual(trace(e).frames.find(f=>f.project),after.frames.find(f=>f.project))
  assert.equal(historical.ci.attempt_id,event(e).build.ci.attempt_id)
  assert.equal(historical.channel,undefined)
  assert.equal(historical.package.sha256,build.package.sha256)

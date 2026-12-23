@@ -40,6 +40,19 @@ try{
   json(join(serverDir,'projects.json'),{projects:[{name:'tide',file:'tide.yml'}]})
   json(config,{version:1,...(depot?{sources:[{kind:'lode',url:depot.url,branch:'main',path:'assets'}]}:{}),jobs:{tide:{command:[bin('smelter-game'),manifest],artifacts:['scene.exe','game.jsonl','junit.xml','crash.dmp'],timeout_secs:180}}})
   await h.startServer()
+  if(suite){
+    const profile=JSON.parse(readFileSync('examples/suite.json'))
+    profile.smelter.origin=h.serverUrl
+    const configPath=join(dir,'suite.json')
+    json(configPath,profile)
+    const check=JSON.parse(execFileSync(resolve('target/debug/shnir.exe'),[
+      '--json','--server',h.serverUrl,'--ca',join(serverDir,'cert.pem'),
+      'doctor','--online','--profile',configPath,'--peer','smelter',
+      '--peer-token-file',join(serverDir,'reader.token')
+    ],{windowsHide:true}))
+    assert.equal(check.check,'reader_access')
+    assert.equal(check.product,'smelter')
+  }
   h.startAgent('tide')
   for(const [name,mode] of [['one','crash'],['two','crash'],['slow','timeout']]){
     const dest=join(root,name)

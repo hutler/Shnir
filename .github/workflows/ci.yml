@@ -31,6 +31,7 @@ jobs:
         run: pwsh -NoProfile -File tests/win64/probe.ps1
       - run: node tests/e2e.mjs
       - run: node tests/agent-ops.mjs
+      - run: node tests/maintenance.mjs
       - run: node tests/unreal.mjs
       - run: node tests/investigate.mjs
       - run: node tests/deploy.mjs

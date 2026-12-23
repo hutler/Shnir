@@ -11,6 +11,7 @@ pub mod diagnostics;
 pub mod files;
 pub mod ingest;
 mod investigation;
+mod maintenance;
 mod potask;
 pub mod read;
 mod releases;
@@ -125,7 +126,7 @@ impl App {
         let actor = req(v, "actor_id")?;
         if !matches!(
             role,
-            "ingest" | "reader" | "operator" | "agent" | "publisher"
+            "ingest" | "reader" | "operator" | "agent" | "publisher" | "maintainer"
         ) {
             return Err(BAD);
         }
@@ -142,7 +143,7 @@ impl App {
         if raw && !matches!(role, "reader" | "operator") {
             return Err(BAD);
         }
-        let owner = if role == "agent" {
+        let owner = if matches!(role, "agent" | "maintainer") {
             req(v, "owner")?
         } else {
             &a.actor
@@ -153,6 +154,18 @@ impl App {
         }
         let token = format!("shn_{}{}", uid(), uid());
         let mut tx = self.db().begin_with("BEGIN IMMEDIATE").await?;
+        // A pre-existing free-form owner string must never become a grant on registration.
+        if role == "maintainer"
+            && v["rotate"] != true
+            && q("SELECT 1 FROM keys WHERE project=? AND role='agent' AND owner=?")
+                .bind(p)
+                .bind(actor)
+                .fetch_optional(&mut *tx)
+                .await?
+                .is_some()
+        {
+            return Err(Fault(409, "owner_in_use"));
+        }
         if v["rotate"] == true {
             let existing = q("SELECT role,raw,owner FROM keys WHERE actor=? AND project=?")
                 .bind(actor)
@@ -219,6 +232,7 @@ impl Actor {
             "ai.ask" => self.role == "agent" && !self.provider.is_empty(),
             "trusted_sessions" => self.role == "ingest" && self.telemetry,
             "admin" => self.role == "admin",
+            "maintenance" => matches!(self.role.as_str(), "admin" | "maintainer"),
             "read" => matches!(
                 self.role.as_str(),
                 "admin" | "agent" | "operator" | "reader"
@@ -236,6 +250,7 @@ impl Actor {
             "write",
             "raw.read",
             "admin",
+            "maintenance",
             "ingest",
             "publish",
             "agent.propose",
