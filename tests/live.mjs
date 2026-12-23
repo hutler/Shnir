@@ -9,7 +9,7 @@ import { createServer } from 'node:net'
 import { once } from 'node:events'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-const exe=resolve('target/debug/shnir'+(process.platform==='win32'?'.exe':''))
+const exe=resolve('target',process.env.SHNIR_MODE||'debug','shnir'+(process.platform==='win32'?'.exe':''))
 const tmp=mkdtempSync(resolve('target/qa-')),data=join(tmp,'data')
 const reserve=createServer().listen(0,'127.0.0.1')
 await once(reserve,'listening')

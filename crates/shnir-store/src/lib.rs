@@ -106,6 +106,12 @@ impl Store {
                 .await?;
             tx.commit().await?;
         }
+        // Keep the quota check off multi-kilobyte event payload pages.
+        sqlx::query(
+            "CREATE INDEX IF NOT EXISTS active_events ON events(project) WHERE payload IS NOT NULL",
+        )
+        .execute(&db)
+        .await?;
         for dir in ["blobs", "staging", "symbols"] {
             let path = root.join(dir);
             std::fs::create_dir_all(&path)?;

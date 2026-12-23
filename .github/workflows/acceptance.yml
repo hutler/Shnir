@@ -1,0 +1,40 @@
+name: A10 sustained load
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  measure:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[A10]')
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [hour, burst, soak]
+    runs-on: ubuntu-latest
+    timeout-minutes: 290
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: npm --prefix web ci && npm --prefix web run build
+      - run: cargo build --locked --release -p shnir
+      - name: Record host and run profile
+        env:
+          SHNIR_MODE: release
+        run: |
+          { uname -sr; lscpu; df -h .; lsblk -d -o NAME,ROTA,MODEL,SIZE; rustc -V; } > target/host.txt
+          node tests/a10.mjs ${{ matrix.profile }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a10-${{ matrix.profile }}
+          path: |
+            target/host.txt
+            target/a10-*.json
+          if-no-files-found: error
