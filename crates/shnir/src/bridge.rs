@@ -501,7 +501,7 @@ pub fn qa_export(export: &V, instance: &str, project: &str, issue: &str) -> Resu
                 .flatten()
                 .map(|c| {
                     let mut item = pick(c, &["kind", "profile", "result", "graphics_api"]);
-                    if c["device"].as_str().is_some_and(|s| !s.trim().is_empty()) {
+                    if c["device"].as_str().is_some_and(shnir_protocol::gpu_device) {
                         item["device"] = json!("recorded")
                     }
                     item

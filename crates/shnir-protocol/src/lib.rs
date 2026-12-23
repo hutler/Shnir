@@ -35,6 +35,17 @@ pub fn valid(name: &str, v: &V, output: bool) -> bool {
         }
     })
 }
+/// Validate before removing the device name from a tracker export.
+/// NullRHI exercises game logic without rendering any frames.
+pub fn gpu_device(name: &str) -> bool {
+    let compact: String = name
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect();
+    !compact.is_empty() && name.chars().count() <= 256 && !compact.contains("nullrhi")
+}
+
 pub fn id(s: &str) -> bool {
     (1..=128).contains(&s.len())
         && s != "."

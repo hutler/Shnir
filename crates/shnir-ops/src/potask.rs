@@ -65,7 +65,7 @@ fn project_qa(qa: &V, instance: &str, p: &str, i: &str, build: &V) -> Result<V> 
         return Err(MISMATCH);
     }
     verify_package(&qa["candidate"], build)?;
-    let profile = req(qa, "profile")?;
+    let profile = req(qa, "profile").map_err(|_| Fault(422, "qa_profile_required"))?;
     let required: &[&str] = match profile {
         "standard" => &["manual"],
         "logic" => &["automation"],
@@ -111,7 +111,7 @@ fn project_qa(qa: &V, instance: &str, p: &str, i: &str, build: &V) -> Result<V> 
         if kind == "gpu"
             && (!check["device"]
                 .as_str()
-                .is_some_and(|s| !s.trim().is_empty())
+                .is_some_and(shnir_protocol::gpu_device)
                 || !matches!(
                     check["graphics_api"].as_str(),
                     Some(

@@ -373,6 +373,12 @@ try{
  save()
  cliFailure('operator',...command)
  verdict.checks.push(gpu)
+ gpu.device='Null-RHI'
+ save()
+ cliFailure('operator',...command)
+ const rejected=await api('operator',P+'/potask','POST',{instance:'studio',issue_id,build_id:'b',qa},422)
+ assert.equal(rejected.error.code,'gpu_evidence_missing')
+ gpu.device='Test device'
  save()
  const approved=cli('operator',...command)
  assert(!JSON.stringify(approved).includes('not for upload'))
