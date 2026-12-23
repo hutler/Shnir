@@ -76,6 +76,14 @@ impl App {
         Ok(path)
     }
     pub async fn cleanup(&self, t: i64, dry: bool) -> Result<V> {
+        let _guard = if dry {
+            None
+        } else {
+            Some(
+                shnir_store::retention_lock(&self.store.root)
+                    .map_err(|_| Fault(503, "retention_unavailable"))?,
+            )
+        };
         let mut tx = self.db().begin_with("BEGIN IMMEDIATE").await?;
         let rows=q("SELECT f.rowid AS rid,f.path,f.size FROM files f JOIN events e ON e.id=f.id AND f.project=e.project WHERE f.state!='expired' AND e.accepted<=?-86400*(CASE WHEN f.kind='screenshot' THEN 7 ELSE 14 END) AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.project=e.project AND j.id=e.id)").bind(t).fetch_all(&mut *tx).await?;
         let mut bytes = 0;

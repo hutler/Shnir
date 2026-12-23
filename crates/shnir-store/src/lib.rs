@@ -25,6 +25,17 @@ pub fn free(dir: &Path) -> Result<u64> {
 pub fn has_space(dir: &Path, n: u64) -> Result<bool> {
     Ok(free(dir)?.saturating_sub(n) >= (2 << 30).max(fs4::total_space(dir)? / 20))
 }
+/// Retention and snapshot copy must not unlink the same immutable object concurrently.
+pub fn retention_lock(root: &Path) -> Result<File> {
+    let guard = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(root.join("retention.lock"))?;
+    guard.try_lock().context("retention or backup active")?;
+    Ok(guard)
+}
 pub fn secret_file(p: &Path, b: &[u8]) -> Result<()> {
     use std::io::Write;
     let mut opts = OpenOptions::new();

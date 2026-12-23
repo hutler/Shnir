@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod backup;
 mod bridge;
 mod deploy;
 mod doctor;
@@ -38,6 +39,20 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     Init,
+    /// Create a private SQLite snapshot with all referenced symbols and attachments.
+    Backup {
+        directory: PathBuf,
+    },
+    /// Verify the snapshot and print the manifest SHA-256 for review.
+    VerifyBackup {
+        directory: PathBuf,
+    },
+    /// Restore into a new data directory, with fresh TLS identity and administrator.
+    Restore {
+        directory: PathBuf,
+        #[arg(long)]
+        approve: String,
+    },
     Deploy {
         #[arg(value_enum)]
         mode: deploy::Mode,
@@ -316,7 +331,7 @@ enum Events {
     Reprocess { project: String, id: String },
 }
 
-async fn init(root: &Path) -> Result<V> {
+fn private_dir(root: &Path) -> Result<()> {
     ensure!(!root.exists(), "data directory already exists");
     #[cfg(unix)]
     {
@@ -342,6 +357,13 @@ async fn init(root: &Path) -> Result<V> {
             "cannot secure data directory"
         );
     }
+    Ok(())
+}
+async fn init(root: &Path) -> Result<V> {
+    private_dir(root)?;
+    provision(root).await
+}
+async fn provision(root: &Path) -> Result<V> {
     let cert = rcgen::generate_simple_self_signed(vec![
         "localhost".to_string(),
         "127.0.0.1".to_string(),
@@ -419,10 +441,13 @@ async fn serve(
         loop {
             let t = shnir_store::now();
             if t >= next {
-                if worker.cleanup(t, false).await.is_err() {
-                    eprintln!("Cleanup failed");
-                }
-                next = t + 86400;
+                next = t + match worker.cleanup(t, false).await {
+                    Ok(_) => 86400,
+                    Err(_) => {
+                        eprintln!("Cleanup unavailable, retrying in one minute");
+                        60
+                    }
+                };
             }
             if !matches!(worker.work(t).await, Ok(true)) {
                 tokio::time::sleep(Duration::from_millis(100)).await
@@ -533,6 +558,24 @@ async fn run(c: Cli) -> Result<Option<V>> {
     use Command::*;
     let root = &c.data_dir;
     match c.cmd {
+        Backup { directory } => {
+            return Ok(Some(backup::report(
+                "backup",
+                backup::create(root, &directory).await,
+            )));
+        }
+        VerifyBackup { directory } => {
+            return Ok(Some(backup::report(
+                "verify",
+                backup::verify(&directory, None).await,
+            )));
+        }
+        Restore { directory, approve } => {
+            return Ok(Some(backup::report(
+                "restore",
+                backup::restore(&directory, root, &approve).await,
+            )));
+        }
         Symbols {
             action: self::Symbols::Inspect { ref file },
         } => return Ok(Some(shnir_win::identity(file))),
