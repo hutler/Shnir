@@ -9,6 +9,7 @@ import {once} from 'node:events'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {createInterface} from 'node:readline'
 import {chromium} from '../web/node_modules/playwright-core/index.mjs'
+import {checkGameEvidence} from './game-oracle.mjs'
 import {exe,tmp,data,url,keyfile,args,cli,P,api,stop,until,start,srv,tokens,init,ca} from './live.mjs'
 
 const project_id='tide', origin='https://studio.example.com'
@@ -388,6 +389,16 @@ try{
  assert.equal(sparse.recommendation,'unknown')
  assert.equal((await verify('d')).outcome,'inconclusive')
  await until(async()=>(await verify('c')).outcome==='reproduced')
+ const expectedFacts={issue_id,proposal_id,base:a,target:b}
+ const readCLI=(name,input)=>{
+   const file=join(tmp,'reference-input.json')
+   writeFileSync(file,JSON.stringify(input))
+   return cli('bot','op',name,'--input',file)
+ }
+ for(const read of [op,readCLI,(name,input)=>call(tool(name,input)),(name,input)=>call(tool(name,input),true)]){
+   await checkGameEvidence({...expectedFacts,read})
+ }
+ console.log('T096 evidence: associations, suppressed groups, absent metrics, partial coverage and actual reproduction')
  await until(async()=>(await op('list_alerts')).items.some(i=>i.status==='delivered'&&i.attempts===2))
  assert.equal(deliveries[0].id,deliveries[0].body.alert_id)
  assert.deepEqual(deliveries[0],deliveries[1])
@@ -446,6 +457,11 @@ try{
  await until(async()=>(await current()).potask.recheck)
  assert.equal((await op('get_event',{event_id:later})).issue_id,issue_id)
  assert.equal(apply(approved).status,'Regressed')
+ const regression={base_build_id:'b',build_id:'c',channel:'qa'}
+ const returned=await op('get_regressions',regression)
+ assert(returned.regressions.includes(issue_id))
+ assert.deepEqual(readCLI('get_regressions',{...regression,project_id}),returned)
+ for(const local of [false,true])assert.deepEqual(await call(tool('get_regressions',regression),local),returned)
  assert.equal((await current()).potask.build_id,'b')
  qa.revision=2
  save()
