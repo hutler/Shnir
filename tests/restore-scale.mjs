@@ -6,7 +6,7 @@ import {createHash,randomBytes} from 'node:crypto'
 import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
 assert.equal(process.argv[2],'--10gib')
-const base=resolve('target'),bin=join(base,'release','shnir'+(process.platform==='win32'?'.exe':''))
+const base=resolve('target'),bin=process.env.SHNIR_EXE||join(base,'release','shnir'+(process.platform==='win32'?'.exe':''))
 const disk=statfsSync(base),gib=1024**3
 assert.ok(disk.bsize*disk.bavail>35*gib+disk.blocks*disk.bsize*.05)
 const work=mkdtempSync(join(base,'scale-')),source=join(work,'source'),backup=join(work,'backup'),target=join(work,'restored')

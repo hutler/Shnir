@@ -3,6 +3,7 @@ import {createHash,generateKeyPairSync,sign,createPrivateKey,createPublicKey} fr
 import {mkdirSync,writeFileSync,readFileSync,copyFileSync,readdirSync,statSync,existsSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {basename,dirname,join,resolve} from 'node:path'
+import {gzipSync} from 'node:zlib'
 import {pathToFileURL} from 'node:url'
 export const ext=process.platform==='win32'?'.exe':''
 export const sha=b=>createHash('sha256').update(b).digest('hex')
@@ -56,6 +57,14 @@ export function pack(dir,bin,key,{full=false,schema=4,testOnly=true}={}){
     }
     const reporter='shnir-reporter'+ext
     copyFileSync(join(dirname(bin),reporter),join(payload,reporter))
+    if(testOnly){
+      mkdirSync(join(payload,'qa'))
+      for(const test of ['live','ax','agent-ops','a10','backup','codex','failures','maintenance','setup','restore-scale','offline']){
+        copyFileSync('tests/'+test+'.mjs',join(payload,'qa',test+'.mjs'))
+      }
+      mkdirSync(join(payload,'tools'))
+      copyFileSync('tools/package.mjs',join(payload,'tools','package.mjs'))
+    }
     inventory(payload)
   }
   const files={}
@@ -68,6 +77,27 @@ export function pack(dir,bin,key,{full=false,schema=4,testOnly=true}={}){
   writeFileSync(join(dir,'manifest.sig'),sign(null,manifest,key))
   return sha(manifest)
 }
+// Fixed-order USTAR with no timestamps, owner names or machine-specific file modes.
+export function archiveBytes(dir){
+  const blocks=[]
+  const octal=(n,len)=>n.toString(8).padStart(len-1,'0')+'\0'
+  for(const name of readdirSync(dir,{recursive:true}).map(s=>s.replaceAll('\\','/')).sort()){
+    const source=join(dir,name)
+    if(!statSync(source).isFile())continue
+    const path='package/'+name
+    if(Buffer.byteLength(path)>100||!/^[a-zA-Z0-9._/-]+$/.test(path))throw Error('Unsupported archive path '+path)
+    const b=readFileSync(source),h=Buffer.alloc(512)
+    h.write(path)
+    h.write(octal(['payload/shnir','payload/shnir-reporter'].includes(name)?0o755:0o644,8),100)
+    for(const offset of [108,116])h.write(octal(0,8),offset)
+    h.write(octal(b.length,12),124);h.write(octal(0,12),136)
+    h.fill(32,148,156);h.write('0',156);h.write('ustar\0'+'00',257)
+    h.write(octal(h.reduce((a,b)=>a+b,0),7)+' ',148)
+    blocks.push(h,b,Buffer.alloc((512-b.length%512)%512))
+  }
+  blocks.push(Buffer.alloc(1024))
+  return gzipSync(Buffer.concat(blocks),{level:6})
+}
 if(import.meta.url===pathToFileURL(process.argv[1]).href){
   const [output,bin,keyFile]=process.argv.slice(2)
   if(!output||!bin||!keyFile||process.arch!=='x64'||!['linux','win32'].includes(process.platform))
@@ -78,7 +108,9 @@ if(import.meta.url===pathToFileURL(process.argv[1]).href){
   trust(join(root,'trust.pub'),key)
   const manifest=pack(join(root,'package'),resolve(bin),key,{full:true,testOnly})
   const archive=join(root,'shnir-'+process.platform+'-x64.tar.gz')
-  execFileSync('tar',['-czf',archive,'-C',root,'package'])
+  const tarball=archiveBytes(join(root,'package'))
+  if(!tarball.equals(archiveBytes(join(root,'package'))))throw Error('Inconsistent package')
+  writeFileSync(archive,tarball,{flag:'wx'})
   const checksum=sha(readFileSync(archive))
   writeFileSync(archive+'.sha256',checksum+'  '+basename(archive)+'\n')
   console.log(JSON.stringify({testOnly,manifest,checksum,bootstrap:sha(readFileSync(bin)),publicKey:sha(readFileSync(join(root,'trust.pub')))}))

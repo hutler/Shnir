@@ -61,7 +61,9 @@ jobs:
           }
           Push-Location target/unpacked
           try {
-            node ../../tests/ax.mjs package ../kit/trust.pub $bin > ../ax-report.json
+            node package/payload/qa/ax.mjs package ../kit/trust.pub $bin > ../ax-report.json
+            node package/payload/qa/offline.mjs audit ../kit/trust.pub $old > ../offline-audit.log
+            node package/payload/qa/offline.mjs smoke
           } finally {
             Pop-Location
             Get-Content target/ax-report.json
@@ -85,6 +87,8 @@ jobs:
           name: shnir-offline-test-${{ runner.os }}-x64
           path: |
             target/ax-report.json
+            target/offline-audit.log
+            target/unpacked/a10-smoke-*.json
             target/kit/shnir-*.tar.gz*
             target/kit/trust.pub
           if-no-files-found: warn

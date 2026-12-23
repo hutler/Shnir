@@ -6,7 +6,7 @@ import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
 import {pack,trust,ext,sha} from '../tools/package.mjs'
 const dir=mkdtempSync(resolve('target/qa-setup-'))
-const root=join(dir,'private host'),bin=resolve('target',process.env.SHNIR_MODE||'debug','shnir'+ext)
+const root=join(dir,'private host'),bin=process.env.SHNIR_EXE||resolve('target',process.env.SHNIR_MODE||'debug','shnir'+ext)
 const legacy=resolve(process.argv[2]||'dist/0.8.1/shnir'+ext)
 const key=generateKeyPairSync('ed25519').privateKey,pub=join(dir,'trusted.pub')
 const previous=join(dir,'old'),current=join(dir,'next'),bad=join(dir,'bad')

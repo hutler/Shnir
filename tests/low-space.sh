@@ -10,7 +10,7 @@ for n in 1 2; do
   shnir init >/dev/null
   if shnir doctor >status.json; then exit 1; fi
   grep -q '"storage_full"' status.json
-  shnir serve --listen 127.0.0.1:7444 &
+  /opt/bin/shnir --json --data-dir "$dir" serve --listen 127.0.0.1:7444 &
   pid=$!
   trap 'kill "$pid" 2>/dev/null || true' EXIT
   admin() { shnir --token-file "$dir/admin.token" "$@"; }
