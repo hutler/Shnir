@@ -62,7 +62,9 @@ jobs:
           Push-Location target/unpacked
           try {
             node package/payload/qa/ax.mjs package ../kit/trust.pub $bin > ../ax-report.json
-            node package/payload/qa/offline.mjs audit ../kit/trust.pub $old > ../offline-audit.log
+            node package/payload/qa/offline.mjs audit ../kit/trust.pub $old > ../offline-audit.json
+            $audit = Get-Content -Raw ../offline-audit.json | ConvertFrom-Json
+            if ($audit.status -ne 'passed' -or !$audit.cleanup -or $audit.stages.Count -ne 6 -or $audit.stages[0].details.runs.Count -ne 2) {throw 'invalid audit report'}
             node package/payload/qa/offline.mjs smoke
           } finally {
             Pop-Location
@@ -87,7 +89,7 @@ jobs:
           name: shnir-offline-test-${{ runner.os }}-x64
           path: |
             target/ax-report.json
-            target/offline-audit.log
+            target/offline-audit.json
             target/unpacked/a10-smoke-*.json
             target/kit/shnir-*.tar.gz*
             target/kit/trust.pub
