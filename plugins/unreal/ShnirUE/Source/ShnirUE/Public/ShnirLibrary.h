@@ -16,6 +16,8 @@ public:
  UFUNCTION(BlueprintCallable,Category="Shnir")
  static bool ShnirContext(const FString& MapName);
  UFUNCTION(BlueprintCallable,Category="Shnir")
+ static bool ShnirGameField(const FString& Field,const FString& Label);
+ UFUNCTION(BlueprintCallable,Category="Shnir")
  static bool ShnirBreadcrumb(const FString& Category,const FString& Action);
  UFUNCTION(BlueprintCallable,Category="Shnir")
  static bool ShnirCapture(const FString& ErrorType,const FString& Message);

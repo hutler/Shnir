@@ -1,5 +1,6 @@
 using var sdk=new Shnir.Client(args[0],args[1],"sample-06",true);
 if(sdk.Flush(0) || !sdk.Tag("language","dotnet") || !sdk.Breadcrumb("scene","start")) return 1;
+if(!sdk.GameField("map","map-003") || !sdk.GameField("rhi","null") || !sdk.GameField("gpu","unknown")) return 1;
 if(args[2] is "clean" or "interrupted" or "crash"){
     if(!sdk.StartSession("qa")) return 5;
     if(args[2]=="clean") return sdk.EndSession()?0:6;

@@ -50,6 +50,7 @@ public sealed class Client : SafeHandle
         return shnir_call(this,op,x.Value,y.Value,timeout)==0;
     }
     public bool Tag(string key,string value)=>Call(1,key,value);
+    public bool GameField(string key,string value)=>Call(11,key,value);
     public bool Breadcrumb(string category,string action)=>Call(2,category,action);
     public bool Capture(string type,string message)=>Call(3,type,message);
     public bool Flush(uint ms)=>Call(4,timeout:ms);

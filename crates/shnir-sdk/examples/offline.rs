@@ -12,6 +12,9 @@ fn main() -> anyhow::Result<()> {
     let sdk = Client::init(Path::new(&args[1]), &args[2], "sample-06", true)?;
     assert!(sdk.flush(Duration::ZERO).is_err());
     sdk.tag("language", "rust")?;
+    sdk.game_field("map", "map-003")?;
+    sdk.game_field("rhi", "null")?;
+    sdk.game_field("gpu", "unknown")?;
     sdk.breadcrumb("scene", "start")?;
     if matches!(args[3].as_str(), "clean" | "interrupted" | "crash") {
         sdk.start_session("qa")?;

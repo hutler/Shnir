@@ -71,6 +71,14 @@ pub unsafe extern "C" fn shnir_call(
             8 => c.end_session().map(|_| ()),
             9 => c.crash(a, b).map(|_| ()),
             10 => c.start_with_id(a, b).map(|_| ()),
+            11 => {
+                // UE mirrors accepted values to its own crash context. Reject raw strings.
+                ensure!(
+                    b.is_empty() || shnir_core::game_value(a, b) == Some(b),
+                    "invalid_game_label"
+                );
+                c.game_field(a, b)
+            }
             6 => {
                 ensure!(b.len() <= 16384, "too_large");
                 let v: V = serde_json::from_str(b)?;

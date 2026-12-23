@@ -1,6 +1,19 @@
 {
   "type": "object",
   "properties": {
+    "game": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "map": {"type": "string", "pattern": "^(unknown|Entry|Arena|Cove|map-[0-9]{3})$"},
+        "rhi": {"enum": ["dx11", "dx12", "vulkan", "metal", "opengl", "null", "unknown"]},
+        "gpu": {"enum": ["nvidia-gtx", "nvidia-rtx20", "nvidia-rtx30", "nvidia-rtx40", "nvidia-rtx50", "amd-rdna1", "amd-rdna2", "amd-rdna3", "amd-rdna4", "intel-arc", "integrated", "software", "other", "unknown"]},
+        "ram": {"enum": ["lt8", "8-15", "16-31", "32-63", "64plus", "unknown"]},
+        "driver": {"type": "string", "pattern": "^(unknown|branch-[0-9]{3})$"},
+        "content": {"type": "string", "pattern": "^(unknown|v[0-9]{3})$"}
+      }
+    },
     "schema_version": {
       "const": 1
     },

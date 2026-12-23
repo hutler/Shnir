@@ -75,6 +75,7 @@ try{
    assert.equal(status(1,join(root,'absent')).error.code,'invalid_ca')
    const initial=records().map(p=>JSON.parse(readFileSync(p)).event)
    assert.equal(new Set(initial.map(e=>e.event_id)).size,10)
+   for(const event of initial)assert.deepEqual(event.game,{map:'map-003',rhi:'null',gpu:'unknown'})
    if(name==='dotnet')assert(initial.every(v=>v.exception.frames.length>=2&&v.exception.message.includes('ArgumentException')))
    if(name==='rust')assert(initial.some(v=>v.kind==='crash'))
    assert.equal(attempts,0)

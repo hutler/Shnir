@@ -34,11 +34,16 @@ bool UShnirLibrary::InitializeShnirSession(const FString& Project,const FString&
  return true;
 }
 bool UShnirLibrary::ShnirTag(const FString& Key,const FString& Value){
+ if(Key==TEXT("map"))return ShnirContext(Value);
  return Client && Client->tag(TCHAR_TO_UTF8(*Key),TCHAR_TO_UTF8(*Value));
 }
 bool UShnirLibrary::ShnirContext(const FString& MapName){
- if(MapName.Len()>64 || !ShnirTag(TEXT("map"),MapName))return false;
- FGenericCrashContext::SetGameData(TEXT("ShnirMap"),MapName);
+ return ShnirGameField(TEXT("map"),MapName);
+}
+bool UShnirLibrary::ShnirGameField(const FString& Field,const FString& Label){
+ if(!Client || Field.Len()>12 || Label.Len()>24 || !Client->game_field(TCHAR_TO_UTF8(*Field),TCHAR_TO_UTF8(*Label)))return false;
+ const FString Key=Field==TEXT("map")?FString(TEXT("ShnirMap")):FString(TEXT("ShnirGame_"))+Field;
+ FGenericCrashContext::SetGameData(Key,Label);
  return true;
 }
 bool UShnirLibrary::ShnirBreadcrumb(const FString& Category,const FString& Action){
@@ -59,6 +64,8 @@ void UShnirLibrary::ShutdownShnir(bool Revoke){
  FGenericCrashContext::SetGameData(TEXT("ShnirSessionId"),TEXT(""));
  FGenericCrashContext::SetGameData(TEXT("ShnirBuildId"),TEXT(""));
  FGenericCrashContext::SetGameData(TEXT("ShnirMap"),TEXT(""));
+ for(const TCHAR* Field:{TEXT("gpu"),TEXT("rhi"),TEXT("driver"),TEXT("ram"),TEXT("content")})
+  FGenericCrashContext::SetGameData(FString(TEXT("ShnirGame_"))+Field,TEXT(""));
 }
 class FShnirModule final : public IModuleInterface {
  void ShutdownModule() override{UShnirLibrary::ShutdownShnir(false);}

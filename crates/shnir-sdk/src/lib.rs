@@ -1,6 +1,6 @@
 //! Local-only SDK. Only the external reporter knows the server or credentials.
 mod ffi;
-use anyhow::{Result, bail, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use chrono::{SecondsFormat, Utc};
 use serde_json::{Value as V, json};
 use sha2::{Digest, Sha256};
@@ -294,6 +294,7 @@ pub struct Client {
     build: String,
     active: Arc<AtomicBool>,
     session: Arc<std::sync::Mutex<Option<Launch>>>,
+    game: Arc<std::sync::Mutex<serde_json::Map<String, V>>>,
 }
 impl Client {
     pub fn init(root: &Path, project: &str, build: &str, consent: bool) -> Result<Self> {
@@ -332,6 +333,7 @@ impl Client {
             build: build.into(),
             active: Arc::new(AtomicBool::new(true)),
             session: Arc::default(),
+            game: Arc::default(),
         })
     }
     fn context(&self) -> Result<V> {
@@ -343,6 +345,7 @@ impl Client {
         if v["build"] != self.build || !v["crumbs"].is_array() || !v["tags"].is_object() {
             v = json!({"build":self.build,"tags":{},"crumbs":[]})
         }
+        v["tags"].as_object_mut().unwrap().remove("map");
         v["crumbs"].as_array_mut().unwrap().retain(|x| {
             x["time"]
                 .as_i64()
@@ -373,7 +376,28 @@ impl Client {
             Ok(())
         })
     }
+    /// Optional per-process labels. An empty value disables a field for future records.
+    pub fn game_field(&self, key: &str, value: &str) -> Result<()> {
+        ensure!(
+            self.active.load(Ordering::Acquire) && self.queue.epoch()? == self.epoch,
+            "consent_denied"
+        );
+        let label = shnir_core::game_value(key, value).context("unknown_game_field")?;
+        let mut game = self
+            .game
+            .lock()
+            .map_err(|_| anyhow::anyhow!("game_context_unavailable"))?;
+        if value.is_empty() {
+            game.remove(key);
+        } else {
+            game.insert(key.to_owned(), json!(label));
+        }
+        Ok(())
+    }
     pub fn tag(&self, key: &str, value: &str) -> Result<()> {
+        if key == "map" {
+            return self.game_field(key, value);
+        }
         ensure!(
             id(key) && key.len() <= 48 && value.len() <= 192,
             "invalid_tag"
@@ -478,6 +502,17 @@ impl Client {
             _ => "info",
         };
         let mut event = json!({"schema_version":1,"event_id":eid,"occurred_at":stamp(),"severity":severity,"kind":event_kind,"environment":"game","component":"sdk","build_id":self.build,"exception":{"type":kind,"message":message,"frames":frames},"breadcrumbs":ctx["crumbs"],"tags":ctx["tags"]});
+        let game = self
+            .game
+            .lock()
+            .map_err(|_| anyhow::anyhow!("game_context_unavailable"))?
+            .clone();
+        if !game.is_empty() {
+            event["game"] = V::Object(game);
+            if event["game"]["map"].is_string() {
+                event["tags"]["map"] = event["game"]["map"].clone();
+            }
+        }
         if let Some(s) = launch {
             event["session_id"] = json!(s.id);
             event["channel"] = json!(s.channel)
@@ -530,6 +565,28 @@ impl Client {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn optional_game_context() -> Result<()> {
+        let root = std::env::temp_dir().join(uid());
+        let sdk = Client::init(&root, "game", "build", true)?;
+        assert!(sdk.game_field("serial", "private").is_err());
+        sdk.game_field("driver", "private")?;
+        sdk.game_field("gpu", "amd-rdna3")?;
+        sdk.game_field("map", "C:/private/scene")?;
+        sdk.game_field("content", "v042")?;
+        sdk.game_field("content", "")?;
+        sdk.start_session("qa")?;
+        let item = sdk.queue.next()?.unwrap();
+        assert_eq!(
+            item.event["game"],
+            json!({"driver":"unknown","gpu":"amd-rdna3","map":"unknown"})
+        );
+        assert!(!item.event.to_string().contains("private"));
+        sdk.revoke()?;
+        assert!(sdk.game_field("ram", "8-15").is_err());
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
     #[test]
     fn budget_and_consent() -> Result<()> {
         let root = std::env::temp_dir().join(uid());

@@ -16,6 +16,7 @@ public:
     return ptr && shnir_call(ptr,op,text(a),text(b),ms)==0;
   }
   bool tag(std::string_view k,std::string_view v){return call(SHNIR_TAG,k,v);}
+  bool game_field(std::string_view k,std::string_view v){return call(SHNIR_GAME_FIELD,k,v);}
   bool breadcrumb(std::string_view k,std::string_view v){return call(SHNIR_BREADCRUMB,k,v);}
   bool capture(std::string_view type,std::string_view message){return call(SHNIR_CAPTURE,type,message);}
   bool flush(uint32_t ms){return call(SHNIR_FLUSH,{},{},ms);}

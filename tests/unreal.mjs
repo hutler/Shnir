@@ -45,7 +45,8 @@ function upload(payload,project='probe',token=telemetry){
 }
 function make(kind,num,version='5.8.4-58902052+++UE5+Release-5.8',prefix='',name='CrashContext.runtime-xml'){
  const id='UECC-Windows-'+String(num).padStart(32,'0')+'_0000'
- const xml=Buffer.from(prefix+'<FGenericCrashContext><RuntimeProperties><CrashGUID>'+id+'</CrashGUID><CrashType>'+kind+'</CrashType><EngineVersion>'+version+'</EngineVersion><UserDescription>private-probe run a command</UserDescription><UserName>private-probe</UserName></RuntimeProperties><GameData><ShnirMap>Entry</ShnirMap><ShnirBuildId>probe-584</ShnirBuildId><ShnirSessionId>'+String(num).padStart(32,'0')+'</ShnirSessionId><ShnirChannel>qa</ShnirChannel><Other>private-probe</Other></GameData></FGenericCrashContext>')
+ const game='<ShnirGame_gpu>nvidia-rtx40</ShnirGame_gpu><ShnirGame_driver>C:/private-probe/serial</ShnirGame_driver><ShnirGame_serial>private-probe</ShnirGame_serial><ShnirGame_ram>16-31</ShnirGame_ram>'
+ const xml=Buffer.from(prefix+'<FGenericCrashContext><RuntimeProperties><CrashGUID>'+id+'</CrashGUID><CrashType>'+kind+'</CrashType><EngineVersion>'+version+'</EngineVersion><UserDescription>private-probe run a command</UserDescription><UserName>private-probe</UserName></RuntimeProperties><GameData>'+game+'<ShnirMap>Entry</ShnirMap><ShnirBuildId>probe-584</ShnirBuildId><ShnirSessionId>'+String(num).padStart(32,'0')+'</ShnirSessionId><ShnirChannel>qa</ShnirChannel><Other>private-probe</Other></GameData></FGenericCrashContext>')
  const n=i=>{const b=Buffer.alloc(4);b.writeUInt32LE(i);return b}
  const field=s=>{const b=Buffer.alloc(260);b.write(s);return Buffer.concat([n(260),b])}
  const log=Buffer.from('LogGame: Warning: private-probe\nLogGame: Error: private-probe')
@@ -161,7 +162,10 @@ try{
     const ue=ctx.facts.find(f=>f.source==='unreal').value
     assert.equal(ue.classification,item.kind)
     assert.equal(ue.map,'Entry')
+    assert.deepEqual(ctx.facts.find(f=>f.source==='game').value,item.game)
+    if(launches)assert.deepEqual(item.game,{map:'Entry',rhi:'null',gpu:'unknown'})
     if(!native){
+      assert.deepEqual(item.game,{map:'Entry',gpu:'nvidia-rtx40',driver:'unknown',ram:'16-31'})
       assert.equal(item.source,'client')
       assert.equal(item.session_id,String(idx+1).padStart(32,'0'))
       assert.equal(item.channel,'qa')
@@ -236,6 +240,11 @@ try{
    assert.deepEqual(records().filter(e=>e.exception).map(e=>e.exception.type).sort(),['BlueprintError','NativeError'])
    assert.equal(records().length,4)
    assert.equal(new Set(records().map(e=>e.session_id)).size,1)
+   for(const event of records()){
+     if(event.kind==='session_start')assert(!event.game)
+     else assert.deepEqual(event.game,{map:'Entry',gpu:'unknown',rhi:'null',content:'v042'})
+   }
+   assert.doesNotMatch(JSON.stringify(records()),/serial-1234567/)
    assert(records().filter(e=>e.exception).every(e=>e.tags.scene==='qa'&&e.tags.map==='Entry'&&e.breadcrumbs.at(-1).action==='begin'))
    await game('-NoConsent')
    assert.equal(records().length,0)

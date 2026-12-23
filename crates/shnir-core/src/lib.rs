@@ -43,6 +43,42 @@ fn fields(v: &mut V, allowed: &[&str]) {
         o.retain(|k, _| allowed.contains(&k.as_str()))
     }
 }
+/// Closed set of non-identifying cohorts. No free-form adapter strings or paths.
+pub fn game_value<'a>(field: &str, value: &'a str) -> Option<&'a str> {
+    let numbered = |prefix: &str| {
+        value
+            .strip_prefix(prefix)
+            .is_some_and(|s| s.len() == 3 && s.bytes().all(|b| b.is_ascii_digit()))
+    };
+    let valid = match field {
+        "map" => matches!(value, "Entry" | "Arena" | "Cove") || numbered("map-"),
+        "content" => numbered("v"),
+        "rhi" => matches!(
+            value,
+            "dx11" | "dx12" | "vulkan" | "metal" | "opengl" | "null"
+        ),
+        "gpu" => matches!(
+            value,
+            "nvidia-gtx"
+                | "nvidia-rtx20"
+                | "nvidia-rtx30"
+                | "nvidia-rtx40"
+                | "nvidia-rtx50"
+                | "amd-rdna1"
+                | "amd-rdna2"
+                | "amd-rdna3"
+                | "amd-rdna4"
+                | "intel-arc"
+                | "integrated"
+                | "software"
+                | "other"
+        ),
+        "ram" => matches!(value, "lt8" | "8-15" | "16-31" | "32-63" | "64plus"),
+        "driver" => numbered("branch-"),
+        _ => return None,
+    };
+    Some(if valid { value } else { "unknown" })
+}
 pub fn sanitize(v: &mut V) {
     fields(
         v,
@@ -62,10 +98,27 @@ pub fn sanitize(v: &mut V) {
             "message",
             "exception",
             "tags",
+            "game",
             "breadcrumbs",
             "attachments",
         ],
     );
+    if let Some(game) = v.get_mut("game").and_then(V::as_object_mut) {
+        game.retain(|name, value| {
+            let Some(label) = game_value(name, value.as_str().unwrap_or_default()) else {
+                return false;
+            };
+            *value = json!(label);
+            true
+        });
+    }
+    if let Some(tags) = v.get_mut("tags").and_then(V::as_object_mut) {
+        for key in ["map", "ue_map"] {
+            if let Some(value) = tags.get_mut(key) {
+                *value = json!(game_value("map", value.as_str().unwrap_or_default()));
+            }
+        }
+    }
     if let Some(x) = v.get_mut("exception") {
         fields(x, &["type", "module", "message", "frames"]);
         if let Some(frames) = x.get_mut("frames").and_then(V::as_array_mut) {

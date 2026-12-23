@@ -147,8 +147,13 @@ mod tests {
             if name == "event" {
                 let mut e = v;
                 e["future"] = json!(true);
+                e["game"] = json!({"map":"map-003","driver":"branch-551","gpu":"unknown","content":"v002","rhi":"dx12","ram":"8-15"});
                 assert!(event(&e));
                 for (k, x) in [
+                    ("game", json!({"serial":"123"})),
+                    ("game", json!({"map":"C:/Project/Map"})),
+                    ("game", json!({"gpu":"serial-123"})),
+                    ("game", json!({"ram":"16384"})),
                     ("schema_version", json!(2)),
                     ("occurred_at", json!("badZ")),
                     ("event_id", json!("a".repeat(129))),

@@ -5,6 +5,7 @@ int main(int argc,char **argv){
   shnir::Client sdk(argv[1],argv[2],"sample-06",true);
   if(!sdk || sdk.flush(0) || sdk.call(0)) return 2;
   if(!sdk.tag("language","cpp") || !sdk.breadcrumb("scene","start")) return 3;
+  if(!sdk.game_field("map","map-003") || !sdk.game_field("rhi","null") || !sdk.game_field("gpu","unknown"))return 3;
   std::string tooLong(16385,'x');
   if(sdk.capture("Overflow",tooLong)) return 4;
   std::string mode(argv[3]);

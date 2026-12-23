@@ -280,6 +280,9 @@ fn context(args: &V, v: &V, source: &str, start: usize, key: &str) -> Result<V> 
     } else if !v["build_id"].is_null() {
         missing.push("build_unregistered")
     }
+    if v["game"].is_object() {
+        facts.push(("game", v["game"].clone()));
+    }
     if v["component"] == "unreal"
         && v["event_id"]
             .as_str()

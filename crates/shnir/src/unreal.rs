@@ -123,10 +123,21 @@ fn context(xml: &[u8], dir: &str) -> Result<V> {
     let version = if known { version } else { "unknown" };
     let mut event = json!({"schema_version":1,"event_id":format!("ue-{dir}"),"kind":kind,"severity":level,"component":"unreal","environment":"game","exception":{"type":format!("UE{ty}")},"tags":{"ue_version":version,"ue_compatibility":if known{"recognized"}else{"unknown"}}});
     if let Some(game) = root.children().find(|n| n.has_tag_name("GameData")) {
-        if let Some(map) =
-            field(game, "ShnirMap")?.filter(|s| shnir_protocol::id(s) && s.len() <= 64)
-        {
-            event["tags"]["ue_map"] = json!(map)
+        for (key, xml) in [
+            ("map", "ShnirMap"),
+            ("gpu", "ShnirGame_gpu"),
+            ("rhi", "ShnirGame_rhi"),
+            ("driver", "ShnirGame_driver"),
+            ("content", "ShnirGame_content"),
+            ("ram", "ShnirGame_ram"),
+        ] {
+            if let Some(value) = field(game, xml)?.filter(|s| !s.is_empty()) {
+                let label = shnir_core::game_value(key, value).ok_or(INVALID)?;
+                event["game"][key] = json!(label);
+                if key == "map" {
+                    event["tags"]["ue_map"] = json!(label);
+                }
+            }
         }
         if let Some(b) = field(game, "ShnirBuildId")?.filter(|s| shnir_protocol::id(s)) {
             event["build_id"] = json!(b);
