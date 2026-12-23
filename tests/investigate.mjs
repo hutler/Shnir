@@ -312,6 +312,52 @@ try{
  const cells=await row.locator('td').allTextContents()
  assert.deepEqual(cells.slice(1).map(s=>s.trim()),['100','100','2','98.00%','100.00%','fail'])
  console.log('A8 96/98, late data, 98/100 and parity across CLI, UI, HTTP and MCP')
+ const groupArgs={...cfg,environment:'game',origin:'session',source:'trusted'}
+ const groupName='get_hardware_groups'
+ const sample=(n,gpu,origin='session')=>({
+   ...event('a',n,'performance'),game:{gpu,driver:'branch-551',map:'Arena',rhi:'dx12'},
+   performance:{origin,index:0,duration_ms:10000,peak_ram_mib:1024,peak_vram_mib:n===96?3141:null,
+     bins:range(17,i=>i===3?95:i===4?5:0)}
+ })
+ await batch([
+    ...[0,1,2,3,96,96].map(n=>sample(n,'nvidia-rtx40')),
+    ...[4,5,6,7,8,9,10,11,12,97].map(n=>sample(n,'nvidia-rtx30')),
+    ...[13,14,15,16].map(n=>sample(n,'intel-arc')),
+    sample(17,'intel-arc','ci')])
+ const grouped=await op(groupName,groupArgs)
+ assert.equal(grouped.items.length,2)
+ assert(!JSON.stringify(grouped).includes('intel-arc'))
+ assert(!JSON.stringify(grouped).includes('3141'))
+ const data40=grouped.items.find(g=>g.game.gpu==='nvidia-rtx40')
+ assert.equal(data40.measured_launches,5)
+ assert.equal(data40.crashed,1)
+ assert.equal(data40.duration_ms,50000)
+ assert.equal(data40.crash_percent,20)
+ assert.equal(data40.peak_vram_mib,null)
+ assert.equal(data40.frame_summary.p95.through_ms,16)
+ assert.equal(grouped.items.find(g=>g.game.gpu==='nvidia-rtx30').crash_percent,10)
+ for(const f of [{gpu:'intel-arc'},{map:'Cove'},{driver:'branch-999'},{source:'client'},{origin:'ci'},{to:'2026-01-02T00:00:00Z'}]){
+   assert.deepEqual((await op(groupName,{...groupArgs,...f})).items,[])
+ }
+ await op(groupName,{...groupArgs,gpu:'serial-1234'},'bot',400)
+ await op(groupName,{...groupArgs,project_id:'other'},'bot',404)
+ const groupFile=join(tmp,'hardware.json')
+ writeFileSync(groupFile,JSON.stringify({project_id,...groupArgs}))
+ assert.deepEqual(cli('bot','op',groupName,'--input',groupFile),grouped)
+ for(const local of [false,true])assert.deepEqual(await call(tool(groupName,groupArgs),local),grouped)
+ await page.goto(url+'/#project=tide&view=releases&channel=qa&build_id=a&environment=game')
+ const compareHardware=page.getByRole('button',{name:'Compare hardware'})
+ await compareHardware.click()
+ const card=page.locator('[data-gpu="nvidia-rtx40"]')
+ await card.locator('summary').click()
+ assert.equal(await page.locator('[data-gpu]').count(),2)
+ assert((await card.innerText()).includes('20.00% crashed'))
+ assert((await card.innerText()).includes('p95 (12, 16] ms'))
+ await page.locator('input[name="gpu"]').fill('intel-arc')
+ await compareHardware.click()
+ await page.getByText('No groups meet the measurement and privacy thresholds.').waitFor()
+ assert.deepEqual(await summary(cfg),fail)
+ console.log('M9 measured launches, separate CI, five-session threshold, duplicate windows, API / CLI / MCP / browser')
  await batch([...starts('b',100),...ends('b',99)])
  const other=await send(event('b',99,'crash',true))
  await until(async()=>(await op('get_event',{event_id:other})).issue_id)

@@ -1,6 +1,7 @@
 <script lang="ts">
  import {onMount} from 'svelte';
  import {Session,link,message,time} from './api';
+ import Hardware from './Hardware.svelte';
  type Metrics={started:number;known:number;clean:number;crashed:number;unknown:number;pending:number;coverage:number|null;stability:number|null;recommendation:string};
  type Report={summary:Metrics;items:(Metrics & {build_id:string;release?:string})[];trend:{day:string;metrics:Metrics}[];truncated:boolean};
  type Alert={id:string;rule:string;status:string;at:string;attempts:number;error?:string};
@@ -84,6 +85,7 @@
  </tr>{/each}</tbody></table></div>
  {#if report.truncated}<small>Up to 50 builds and 31 days shown. Narrow the date range or select a build.</small>{/if}
  </section>
+ {#if !overview}<Hardware {client} {project} {query} />{/if}
  <section class="panel box"><h2>Alerts</h2>
  {#each alerts as alert}<p>{time(alert.at)} UTC · {alert.rule} · {alert.status} · {alert.attempts} attempts {alert.error??''}</p>{:else}<p>No notifications yet.</p>{/each}
  </section>

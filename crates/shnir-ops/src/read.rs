@@ -231,6 +231,7 @@ impl App {
                     data
                 }
             }
+            "get_hardware_groups" => self.hardware_groups(p, &v).await?,
             "get_crash_statistics"
             | "compare_builds"
             | "get_regressions"

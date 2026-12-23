@@ -287,6 +287,7 @@ pub struct Record {
 struct Launch {
     id: String,
     channel: String,
+    next_window: Arc<std::sync::atomic::AtomicU64>,
 }
 #[derive(Clone)]
 pub struct Client {
@@ -434,6 +435,7 @@ impl Client {
         let launch = Launch {
             id: sid.into(),
             channel: channel.into(),
+            next_window: Arc::default(),
         };
         self.record("session_start", "Start", "", &[], Some(&launch))?;
         let sid = launch.id.clone();

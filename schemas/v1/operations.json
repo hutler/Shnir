@@ -1491,6 +1491,41 @@
     }
   },
   {
+    "name":"get_hardware_groups",
+    "description":"Compare measured launches by hardware within a build. Suppresses groups under five. Associations do not establish cause.",
+    "since":1,
+    "effect":"read",
+    "required_scopes":["read"],
+    "max_bytes":65536,
+    "idempotency":"safe",
+    "transports":["cli","rest","mcp"],
+    "input_schema":{
+      "type":"object","additionalProperties":false,
+      "required":["project_id","build_id","environment","channel","origin","source"],
+      "properties":{
+        "project_id":{"type":"string","pattern":"^[a-zA-Z0-9._-]{1,128}$"},
+        "build_id":{"type":"string","pattern":"^[a-zA-Z0-9._-]{1,128}$"},
+        "environment":{"type":"string","pattern":"^[a-zA-Z0-9._-]{1,128}$"},
+        "channel":{"type":"string","pattern":"^[a-zA-Z0-9._-]{1,128}$"},
+        "origin":{"enum":["ci","session"]},
+        "source":{"enum":["trusted","client"]},
+        "from":{"type":"string","maxLength":40},
+        "to":{"type":"string","maxLength":40},
+        "gpu":{"type":"string","maxLength":24},
+        "driver":{"type":"string","maxLength":24},
+        "map":{"type":"string","maxLength":24}
+      }
+    },
+    "output_schema":{
+      "type":"object","required":["schema_version","minimum","items","truncated","interpretation","cohort"],
+      "properties":{
+        "schema_version":{"const":1},"minimum":{"const":5},"items":{"type":"array","maxItems":50},
+        "cohort":{"type":"object"},
+        "truncated":{"type":"boolean"},"interpretation":{"const":"association_only"}
+      }
+    }
+  },
+  {
     "name": "get_crash_statistics",
     "description": "UTC launch cohorts and a non-binding QA recommendation.",
     "since": 1,

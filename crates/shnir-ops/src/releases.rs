@@ -37,7 +37,7 @@ impl Counts {
         json!({"started":self.n,"crashed":self.c,"clean":self.k,"known":d,"unknown":self.n-d-self.pending,"pending":self.pending,"stability":stability,"coverage":coverage,"recommendation":qa,"thresholds":{"min_known":minimum,"min_coverage":required,"min_stability":threshold}})
     }
 }
-fn date(v: &V, k: &str) -> Result<Option<String>> {
+pub(super) fn date(v: &V, k: &str) -> Result<Option<String>> {
     v[k].as_str()
         .map(|s| {
             DateTime::parse_from_rfc3339(s)

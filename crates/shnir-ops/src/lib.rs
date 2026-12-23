@@ -9,6 +9,7 @@ mod analysis;
 pub mod builds;
 pub mod diagnostics;
 pub mod files;
+mod hardware;
 pub mod ingest;
 mod investigation;
 mod maintenance;

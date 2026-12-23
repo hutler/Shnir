@@ -132,6 +132,7 @@ impl Client {
             ..self.clone()
         };
         let origin = origin.to_owned();
+        let offset = launch.next_window.load(Ordering::Acquire);
         let (stop, rx) = mpsc::channel();
         let start = Instant::now();
         let samples = Arc::new(Mutex::new(Samples::default()));
@@ -165,6 +166,8 @@ impl Client {
                     if origin != "heartbeat"
                         && let Some((index, w)) = window
                     {
+                        let index = offset + index;
+                        launch.next_window.store(index + 1, Ordering::Release);
                         let value = json!({
                             "index":index,"duration_ms":WINDOW,"origin":origin,"bins":w.bins,
                             "peak_ram_mib":w.ram,"peak_vram_mib":w.vram
