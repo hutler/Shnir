@@ -4,6 +4,7 @@ mod bridge;
 mod deploy;
 mod doctor;
 mod http;
+mod setup;
 mod smelter;
 mod unreal;
 use anyhow::{Context, Result, bail, ensure};
@@ -39,6 +40,13 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     Init,
+    /// Verify a signed offline package or plan a rollback. Applying requires the returned plan hash.
+    Setup(setup::Options),
+    /// Validate and migrate a private candidate data copy while stopped.
+    #[command(hide = true)]
+    PrepareCandidate,
+    #[command(hide = true)]
+    StageDeploy,
     /// Create a private SQLite snapshot with all referenced symbols and attachments.
     Backup {
         directory: PathBuf,
@@ -112,6 +120,14 @@ enum Command {
         peer_token_file: Option<PathBuf>,
         #[arg(long)]
         listen: Option<SocketAddr>,
+    },
+    /// Redacted JSON diagnostics for the host administrator.
+    ServerStatus,
+    /// Host only. Plan or delete an archived project from a stopped instance.
+    Purge {
+        project: String,
+        #[arg(long)]
+        approve: Option<String>,
     },
     Whoami,
     /// Project queue and last 50 audit records, without payloads or credentials.
@@ -558,6 +574,56 @@ async fn run(c: Cli) -> Result<Option<V>> {
     use Command::*;
     let root = &c.data_dir;
     match c.cmd {
+        Purge {
+            ref project,
+            ref approve,
+        } => {
+            ensure!(root.join("shnir.db").is_file(), "missing database");
+            let token =
+                fs::read_to_string(c.token_file.as_ref().context("admin token file required")?)?;
+            let Ok(store) = Store::open(root).await else {
+                return Ok(Some(
+                    json!({"error":{"code":"store_unavailable","next":"stop_service_and_check_database"}}),
+                ));
+            };
+            let app = App {
+                store: Arc::new(store),
+                uploads: Arc::new(tokio::sync::Semaphore::new(1)),
+                quota: 0,
+                max_events: 0,
+            };
+            let result = async {
+                let actor = app.auth(token.trim(), false, "local").await?;
+                app.purge(&actor, project, approve.as_deref()).await
+            }
+            .await;
+            app.db().close().await;
+            return Ok(Some(
+                result.unwrap_or_else(|e| json!({"error":{"code":e.1}})),
+            ));
+        }
+        Setup(ref options) => return Ok(Some(setup::run(root, options))),
+        StageDeploy => {
+            deploy::offline(root).await?;
+            return Ok(Some(json!({"ok":true})));
+        }
+        PrepareCandidate => {
+            ensure!(root.join("shnir.db").is_file(), "missing database");
+            let store = Store::open(root).await?;
+            let integrity: String = sqlx::query_scalar("PRAGMA quick_check")
+                .fetch_one(&store.db)
+                .await?;
+            ensure!(
+                integrity == "ok"
+                    && sqlx::query("PRAGMA foreign_key_check")
+                        .fetch_optional(&store.db)
+                        .await?
+                        .is_none(),
+                "integrity"
+            );
+            store.db.close().await;
+            return Ok(Some(json!({"ok":true,"schema":4})));
+        }
         Backup { directory } => {
             return Ok(Some(backup::report(
                 "backup",
@@ -741,6 +807,7 @@ async fn run(c: Cli) -> Result<Option<V>> {
             ));
         }
         Whoami => get("/access"),
+        ServerStatus => get("/storage"),
         Maintenance { project } => {
             ensure!(shnir_protocol::id(&project),"invalid project");
             get(&format!("/projects/{project}/maintenance"))

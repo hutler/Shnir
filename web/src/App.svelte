@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Session, link, message, type Access, type Project } from './api';
+  import Storage from './Storage.svelte';
   import Feedback from './Feedback.svelte';
   import Releases from './Releases.svelte';
   import Feed from './Feed.svelte';
@@ -131,6 +132,7 @@
         {#if access.role === 'admin'}<button aria-label="New project" title="New project" onclick={() => show('create')}><Icon name="plus"/></button>{/if}
       </div>
       <div class="account">
+        {#if access.role === 'admin'}<a href={link(selected,new URLSearchParams({view:'server'}))}>Server</a>{/if}
         <button class="flat" aria-label="Permissions" title="Permissions" onclick={() => show('permissions')}>
           <span class="avatar">{access.actor_id.slice(0,1).toUpperCase()}</span>
           <span class="actor">{access.actor_id}</span>
@@ -141,7 +143,9 @@
   </header>
   <main class="shell workspace">
     {#if error}<p class="danger" role="alert">{error}</p>{/if}
-    {#if !project}
+    {#if query.get('view')==='server' && access.role==='admin'}
+      <Storage {client} {project} reload={async()=>{projects=await client.projects();}}/>
+    {:else if !project}
       <section class="panel empty">
         <Icon name="folder" size={32} />
         {#if selected}

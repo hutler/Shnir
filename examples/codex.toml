@@ -1,0 +1,12 @@
+# Copy only the needed section. Use absolute paths and a project-scoped agent credential.
+[mcp_servers.shnir]
+command = "/opt/shnir/shnir"
+args = ["--server", "https://127.0.0.1:7444", "--ca", "/etc/shnir/cert.pem", "--token-file", "/run/secrets/shnir-agent", "mcp"]
+startup_timeout_sec = 15
+tool_timeout_sec = 60
+
+# Optional remote alternative, enabled explicitly at the server and client.
+# [mcp_servers.shnir_remote]
+# url = "https://diagnostics.example.org/mcp"
+# bearer_token_env_var = "SHNIR_AGENT_TOKEN"
+# http_headers = { Origin = "https://studio.example.org" }

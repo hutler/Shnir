@@ -438,6 +438,7 @@ async fn dispatch(s: &Server, r: Request) -> Result<Response> {
         }
         ("POST", ["projects", _, "operations", name]) => app.op(&a, name, v).await?,
         ("POST", ["operations", name]) => app.op(&a, name, v).await?,
+        ("GET", ["storage"]) => app.storage(&a).await?,
         ("POST", ["cleanup"]) if a.allow("admin") => {
             app.cleanup(now(), v["dry_run"].as_bool().unwrap_or(true))
                 .await?

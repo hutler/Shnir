@@ -1,0 +1,88 @@
+name: Offline setup and AX
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      SHNIR_MODE: release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/checkout@v4
+        with:
+          ref: 7f7a1fbb7ee1cc34262c1a31481f0acffd3160ea
+          path: target/previous
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - run: rustup default stable
+      - name: Build previous CLI and server
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo build --locked --manifest-path target/previous/Cargo.toml --target-dir target/legacy -p shnir
+          if ($LASTEXITCODE) { exit 1 }
+      - run: npm --prefix web ci
+      - run: npm --prefix web run build
+      - run: cargo build --locked --workspace --release
+      - name: Sign, verify, extract and test offline
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $exe = if ($IsWindows) {'shnir.exe'} else {'shnir'}
+          $platform = if ($IsWindows) {'win32'} else {'linux'}
+          $bin = (Resolve-Path "target/release/$exe").Path
+          $old = (Resolve-Path "target/legacy/debug/$exe").Path
+          node tools/package.mjs target/kit $bin --test-key
+          $archive = "target/kit/shnir-$platform-x64.tar.gz"
+          if ((Get-FileHash $archive).Hash -ne (Get-Content "$archive.sha256").Split(' ')[0]) {throw 'archive digest'}
+          New-Item -ItemType Directory -Path target/unpacked | Out-Null
+          tar -xzf $archive -C target/unpacked
+          $candidate = (Resolve-Path "target/unpacked/package/payload/$exe").Path
+          if ((Get-FileHash $bin).Hash -ne (Get-FileHash $candidate).Hash) {throw 'bootstrap digest'}
+          foreach ($n in 1,2) {
+            node tests/setup.mjs $old
+            node tests/agent-ops.mjs $candidate $old
+            node tests/failures.mjs
+            node tests/backup.mjs
+          }
+          Push-Location target/unpacked
+          try {
+            node ../../tests/ax.mjs package ../kit/trust.pub $bin > ../ax-report.json
+          } finally {
+            Pop-Location
+            Get-Content target/ax-report.json
+          }
+      - name: Native Codex and packaged stdio MCP without model turns
+        if: runner.os == 'Linux'
+        run: |
+          npm install --prefix target/codex --no-save --ignore-scripts --no-audit @openai/codex@0.179.0
+          export CODEX_CLI="$PWD/target/codex/node_modules/.bin/codex"
+          node tests/codex.mjs target/unpacked/package/payload/shnir
+          node tests/codex.mjs target/unpacked/package/payload/shnir
+      - name: Verify storage pressure on an isolated volume
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm --network none --tmpfs /small:size=64m \
+            -v "$PWD/target/release:/opt/bin:ro" -v "$PWD/examples/event.json:/opt/event.json:ro" \
+            -v "$PWD/tests/low-space.sh:/opt/test.sh:ro" ubuntu:24.04 sh /opt/test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shnir-offline-test-${{ runner.os }}-x64
+          path: |
+            target/ax-report.json
+            target/kit/shnir-*.tar.gz*
+            target/kit/trust.pub
+          if-no-files-found: warn

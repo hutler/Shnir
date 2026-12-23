@@ -19,6 +19,30 @@ struct Config {
 fn failure(code: &str, next: &str) -> V {
     json!({"schema_version":1,"ok":false,"error":{"code":code,"next":next}})
 }
+pub(super) fn validated(bytes: &[u8]) -> Result<()> {
+    let c: Config = serde_json::from_slice(bytes)?;
+    ensure!(
+        c.schema_version == 1
+            && c.listen.ip() == std::net::Ipv4Addr::LOCALHOST
+            && c.listen.port() != 0
+            && shnir_protocol::id(&c.project)
+            && shnir_protocol::id(&c.owner),
+        "invalid_config"
+    );
+    Ok(())
+}
+pub(super) async fn offline(root: &Path) -> Result<()> {
+    let path = root
+        .parent()
+        .context("missing_parent")?
+        .join("settings.json");
+    let bytes = fs::read(&path)?;
+    validated(&bytes)?;
+    stage(root, &serde_json::from_slice(&bytes)?, &hash(&bytes)).await?;
+    secret_file(&root.join("deploy.json"), &bytes)?;
+    fs::remove_file(path)?;
+    Ok(())
+}
 async fn stage(path: &Path, cfg: &Config, fingerprint: &str) -> Result<()> {
     init(path).await?;
     let store = Store::open(path).await?;

@@ -17,6 +17,7 @@ mod maintenance;
 mod potask;
 pub mod read;
 mod releases;
+mod storage;
 #[cfg(test)]
 mod tests;
 #[derive(Clone, Debug)]

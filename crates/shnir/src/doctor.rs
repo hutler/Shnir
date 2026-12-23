@@ -24,6 +24,42 @@ fn fail(mut result: V, code: &str, next: &str) -> V {
     result["error"] = json!({"code":code,"next":next});
     result
 }
+fn network_failure(v: V, err: &reqwest::Error, fallback: &str) -> V {
+    use std::error::Error;
+    let mut cause: Option<&(dyn Error + 'static)> = Some(err);
+    while let Some(e) = cause {
+        let tls = e.downcast_ref::<rustls::Error>();
+        if let Some(rustls::Error::InvalidCertificate(reason)) = tls {
+            match reason {
+                rustls::CertificateError::Expired
+                | rustls::CertificateError::ExpiredContext { .. } => {
+                    return fail(
+                        v,
+                        "certificate_expired",
+                        "verify_clock_and_renew_certificate",
+                    );
+                }
+                rustls::CertificateError::NotValidYet
+                | rustls::CertificateError::NotValidYetContext { .. } => {
+                    return fail(
+                        v,
+                        "certificate_not_yet_valid",
+                        "verify_clock_and_certificate",
+                    );
+                }
+                _ => {}
+            }
+        }
+        cause = match e
+            .downcast_ref::<std::io::Error>()
+            .and_then(std::io::Error::get_ref)
+        {
+            Some(nested) => Some(nested),
+            None => e.source(),
+        };
+    }
+    fail(v, "unavailable", fallback)
+}
 /// The profile is untrusted. Credentials and the expected origin come from the operator.
 pub async fn peer(c: &Cli, name: &str, file: &Path, token: Option<&Path>) -> V {
     let mut out =
@@ -70,8 +106,9 @@ pub async fn peer(c: &Cli, name: &str, file: &Path, token: Option<&Path>) -> V {
     } else if token.is_some() {
         return fail(out, "unexpected_credential", "omit_peer_token");
     }
-    let Ok(mut response) = request.send().await else {
-        return fail(out, "unavailable", "check_peer_tls_and_network");
+    let mut response = match request.send().await {
+        Ok(v) => v,
+        Err(e) => return network_failure(out, &e, "check_peer_tls_and_network"),
     };
     match response.status().as_u16() {
         200 => (),
@@ -193,8 +230,14 @@ pub async fn check(c: &Cli, profile: Option<&Path>, online: bool, listen: Option
             .ok()?;
         response.json::<V>().await.ok()
     };
-    let Some(ready) = request("/health/ready").await else {
-        return fail(result, "unavailable", "check_server_tls_and_network");
+    let ready = match remote
+        .request(Method::GET, "/health/ready")
+        .timeout(Duration::from_secs(8))
+        .send()
+        .await
+    {
+        Err(e) => return network_failure(result, &e, "check_server_tls_and_network"),
+        Ok(response) => response.json::<V>().await.unwrap_or_default(),
     };
     if ready["ok"] != true {
         return fail(result, "not_ready", "check_storage_and_database");

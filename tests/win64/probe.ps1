@@ -110,6 +110,24 @@ try {
                 if ($row.status -ne $case) { throw "unexpected result ($case): $result" }
                 $result
                 Test-IsolatedTrace $case $row
+                if ($case -eq 'matched') {
+                    foreach ($round in 1..5) {
+                        $sample = New-Item -ItemType Directory -Path "a10-$variant-$round"
+                        Copy-Item -LiteralPath 'fixture.exe','fixture.pdb' -Destination $sample.FullName
+                        Push-Location -LiteralPath $sample.FullName
+                        try {
+                            & ./fixture.exe
+                            if ($LASTEXITCODE) {throw 'capture failed'}
+                            $length = (Get-Item -LiteralPath 'fixture.dmp').Length
+                            if ($length -gt 10MB) {throw 'fixture too large'}
+                            $watch = [Diagnostics.Stopwatch]::StartNew()
+                            Test-IsolatedTrace $case $row
+                            $watch.Stop()
+                            if ($watch.Elapsed.TotalSeconds -gt 60) {throw 'worker timeout'}
+                            Write-Output "A10 dump $variant/$round bytes=$length ms=$($watch.ElapsedMilliseconds)"
+                        } finally { Pop-Location }
+                    }
+                }
             }
         }
         Test-InvalidInputs
