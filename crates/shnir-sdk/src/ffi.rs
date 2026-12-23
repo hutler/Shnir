@@ -70,6 +70,7 @@ pub unsafe extern "C" fn shnir_call(
             7 => c.start_session(a).map(|_| ()),
             8 => c.end_session().map(|_| ()),
             9 => c.crash(a, b).map(|_| ()),
+            10 => c.start_with_id(a, b).map(|_| ()),
             6 => {
                 ensure!(b.len() <= 16384, "too_large");
                 let v: V = serde_json::from_str(b)?;

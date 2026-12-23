@@ -8,7 +8,8 @@ struct FMapProbe {
   FCoreUObjectDelegates::PostLoadMapWithWorld.AddLambda([](UWorld* World) {
     if(!World || !World->IsGameWorld() || !FParse::Param(FCommandLine::Get(),TEXT("TestSdk")))return;
     const bool Consent=!FParse::Param(FCommandLine::Get(),TEXT("NoConsent"));
-    UShnirLibrary::InitializeShnir(TEXT("probe"),TEXT("probe-584"),Consent);
+    for(int Pass=0;Pass<2;++Pass)
+      UShnirLibrary::InitializeShnirSession(TEXT("probe"),TEXT("probe-584"),Consent,TEXT("qa"));
     UShnirLibrary::ShnirContext(TEXT("Entry"));
     UShnirLibrary::ShnirTag(TEXT("scene"),TEXT("qa"));
     UShnirLibrary::ShnirBreadcrumb(TEXT("scene"),TEXT("begin"));
@@ -24,3 +25,5 @@ struct FMapProbe {
 // Register after CoreUObject init, before the first map.
 }
 void RegisterProbeSdk(){static FMapProbe MapProbe;}
+
+void StartProbeSession(){UShnirLibrary::InitializeShnirSession(TEXT("probe"),TEXT("probe-584"),true,TEXT("qa"));}

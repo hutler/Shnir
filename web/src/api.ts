@@ -5,7 +5,14 @@ export type Issue = {
   first_seen: string; last_seen: string; status: string; owner?: string; revision: number; fix_build_id?: string;
 };
 export type EventSummary = { event_id: string; occurred_at: string; build_id?: string; environment: string };
+type TrackerQa = {
+  task_key: string; revision: number; cycle_id: string; result: 'awaiting_qa'|'passed'|'failed';
+  profile: string; build_id: string; sha256: string; platform: string;
+  ci: { run_id: string; attempt_id: string };
+  checks: Record<string,string>; required: string[];
+};
 export type Detail = Issue & {
+  potask?: (TrackerQa & { recheck: boolean; previous: TrackerQa[] }) | null;
   events: EventSummary[];
   history: { status: string; actor_id: string; at: string; owner?: string }[];
 };
@@ -17,7 +24,7 @@ export type Diagnostic = EventSummary & {
     ci?: { instance:string; project:string; run_id:string; attempt_id:string };
     package?: { name:string; size:number; sha256:string };
     run_url?:string; channel?:string; release:string; platform:string;
-    sources: { kind:string; root:string; commit?:string; depot?:string; branch?:string; revision?:number; shelf_id?:number; shelf_version?:number }[];
+    sources: { kind:string; root:string; commit?:string; instance?:string; depot?:string; branch?:string; revision?:number; shelf_id?:number; shelf_version?:number }[];
     modules: { name:string; debug_id:string; image?:string; pdb?:string }[];
   };
   trace?: { status:string; version:number; reason:string; recommendation:string; stack_complete?:boolean;

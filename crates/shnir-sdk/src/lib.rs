@@ -391,6 +391,13 @@ impl Client {
         })
     }
     pub fn start_session(&self, channel: &str) -> Result<String> {
+        self.start_with_id(channel, &uid())
+    }
+    fn start_with_id(&self, channel: &str, sid: &str) -> Result<String> {
+        ensure!(
+            sid.len() == 32 && sid.bytes().all(|b| b.is_ascii_hexdigit()),
+            "bad_session"
+        );
         ensure!(id(channel), "bad_channel");
         let mut current = self
             .session
@@ -398,7 +405,7 @@ impl Client {
             .map_err(|_| anyhow::anyhow!("session_busy"))?;
         ensure!(current.is_none(), "already_started");
         let launch = Launch {
-            id: uid(),
+            id: sid.into(),
             channel: channel.into(),
         };
         self.record("session_start", "Start", "", &[], Some(&launch))?;

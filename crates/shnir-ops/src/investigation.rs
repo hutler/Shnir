@@ -58,7 +58,7 @@ pub(crate) fn validate_diagnosis(v: &V, ctx: &V) -> Result<V> {
     )
 }
 impl App {
-    pub(crate) async fn live(&self, a: &Actor) -> Result<()> {
+    pub async fn live(&self, a: &Actor) -> Result<()> {
         if q("SELECT 1 FROM keys WHERE digest=? AND revoked=0 AND (expires=0 OR expires>unixepoch())").bind(&a.digest).fetch_optional(self.db()).await?.is_none(){return Err(UNAUTH)}
         Ok(())
     }

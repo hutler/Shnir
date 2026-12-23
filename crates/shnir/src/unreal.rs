@@ -129,7 +129,17 @@ fn context(xml: &[u8], dir: &str) -> Result<V> {
             event["tags"]["ue_map"] = json!(map)
         }
         if let Some(b) = field(game, "ShnirBuildId")?.filter(|s| shnir_protocol::id(s)) {
-            event["build_id"] = json!(b)
+            event["build_id"] = json!(b);
+            if let Some(sid) = field(game, "ShnirSessionId")?
+                .filter(|s| s.len() == 32 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+            {
+                event["session_id"] = json!(sid);
+                if let Some(channel) =
+                    field(game, "ShnirChannel")?.filter(|s| shnir_protocol::id(s))
+                {
+                    event["channel"] = json!(channel);
+                }
+            }
         }
     }
     if let Some(time) = field(props, "TimeOfCrash")?
@@ -221,13 +231,13 @@ fn parse(bytes: &[u8]) -> Result<Report> {
     }
     Ok(Report { event, dump })
 }
-pub async fn receive(server: &Server, p: &str, body: Body) -> Result<V> {
+pub async fn receive(server: &Server, p: &str, body: Body, sender: Option<Actor>) -> Result<V> {
     let app = &server.app;
     let actor = Actor {
         digest: String::new(),
         propose: false,
         provider: String::new(),
-        telemetry: false,
+        telemetry: sender.as_ref().is_some_and(|s| s.allow("trusted_sessions")),
         actor: format!("ue:{p}"),
         role: "ingest".into(),
         project: p.into(),
@@ -272,6 +282,9 @@ pub async fn receive(server: &Server, p: &str, body: Body) -> Result<V> {
                 .fetch_optional(app.db())
                 .await?;
         event["occurred_at"] = json!(old.unwrap_or_else(|| stamp(now())));
+    }
+    if let Some(key) = sender.as_ref() {
+        app.live(key).await?;
     }
     let (_, receipt) = app.receive(&actor, p, event).await?;
     if let Some(bytes) = dump

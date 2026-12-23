@@ -53,7 +53,14 @@
    <div><small>Crashes</small><strong>{m.crashed}</strong>{m.pending} pending · {m.unknown} unknown</div>
    <div><small>QA recommendation</small><strong data-qa={m.recommendation}>{m.recommendation}</strong>No channel changes</div>
  </div>
- {#if !m.started}<p>No launches in this cohort.</p>{/if}
+ {#if !m.started}
+  <section class="panel box" role="status"><h2>Not enough data · no launches</h2>
+   <p>Registering a build or uploading a crash does not record a launch. Check session_start, the reporter queue, channel and UTC filters.</p>
+   <p>{filters().get('source')==='trusted'?'Showing trusted launches only. Check Client for ordinary game installs.':'Client sessions are for diagnosis only. QA requires a trusted test host.'}</p>
+  </section>
+ {:else if m.recommendation==='unknown'}
+  <p role="status">{filters().get('source')==='client'?'Client sessions are excluded from QA decisions.':'Not enough data for QA. Check known outcomes and coverage.'}</p>
+ {/if}
  {#if overview && report.trend.length}
  <section class="panel box"><h2>Stability by launch date</h2>
  {#each report.trend as row}<div class="day"><time>{row.day}</time><meter min="0" max="100" value={row.metrics.stability??0}></meter><b>{pct(row.metrics.stability)}</b><small>{row.metrics.started} starts</small></div>{/each}
@@ -73,7 +80,7 @@
  <thead><tr>{#each ['Build / version','Starts','Known','Crashes','Stability','Coverage','QA'] as name}<th>{name}</th>{/each}</tr></thead>
  <tbody>{#each report.items as item}<tr data-build={item.build_id}>
  <td><a href={events(item.build_id)}>{item.build_id}</a> <small>{item.release??''}</small></td>
- <td>{item.started}</td><td>{item.known}</td><td>{item.crashed}</td><td>{pct(item.stability)}</td><td>{pct(item.coverage)}</td><td data-qa={item.recommendation}>{item.recommendation}</td>
+ <td>{item.started}</td><td>{item.known}</td><td>{item.crashed}</td><td>{pct(item.stability)}</td><td>{pct(item.coverage)}</td><td data-qa={item.recommendation}>{item.started?item.recommendation:'No launches'}</td>
  </tr>{/each}</tbody></table></div>
  {#if report.truncated}<small>Up to 50 builds and 31 days shown. Narrow the date range or select a build.</small>{/if}
  </section>

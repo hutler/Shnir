@@ -66,7 +66,7 @@ impl Store {
         let version: i64 = sqlx::query_scalar("PRAGMA user_version")
             .fetch_one(&db)
             .await?;
-        ensure!(version <= 3, "newer database schema");
+        ensure!(version <= 4, "newer database schema");
         if version == 0 {
             let mut tx = db.begin().await?;
             sqlx::raw_sql(include_str!("schema.sql"))
@@ -84,6 +84,13 @@ impl Store {
         if version < 3 {
             let mut tx = db.begin().await?;
             sqlx::raw_sql(include_str!("investigations.sql"))
+                .execute(&mut *tx)
+                .await?;
+            tx.commit().await?;
+        }
+        if version < 4 {
+            let mut tx = db.begin().await?;
+            sqlx::raw_sql(include_str!("potask.sql"))
                 .execute(&mut *tx)
                 .await?;
             tx.commit().await?;

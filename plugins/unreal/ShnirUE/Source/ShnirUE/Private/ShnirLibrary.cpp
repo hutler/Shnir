@@ -3,13 +3,33 @@
 #include "Modules/ModuleManager.h"
 #include "shnir.hpp"
 
-namespace { TUniquePtr<shnir::Client> Client; }
+namespace {
+ TUniquePtr<shnir::Client> Client;
+ FString ActiveProject, ActiveBuild, ActiveChannel;
+}
 
 bool UShnirLibrary::InitializeShnir(const FString& Project,const FString& Build,bool Consent) {
- ShutdownShnir(false);
+ return InitializeShnirSession(Project,Build,Consent,TEXT("unknown"));
+}
+bool UShnirLibrary::InitializeShnirSession(const FString& Project,const FString& Build,bool Consent,const FString& Channel) {
+ if(Client && Consent) {
+  // A second BeginPlay after a map change must not count another launch.
+  return ActiveProject==Project && ActiveBuild==Build && ActiveChannel==Channel;
+ }
+ if(Client) ShutdownShnir(true);
  FString Path=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shnir"));
  Client=MakeUnique<shnir::Client>(TCHAR_TO_UTF8(*Path),TCHAR_TO_UTF8(*Project),TCHAR_TO_UTF8(*Build),Consent);
  if(!*Client){Client.Reset();return false;}
+ const FString Session=FGuid::NewGuid().ToString(EGuidFormats::Digits);
+ if(!Client->start_session(TCHAR_TO_UTF8(*Channel),TCHAR_TO_UTF8(*Session))) {
+  Client.Reset();
+  return false;
+ }
+ ActiveProject=Project;
+ ActiveBuild=Build;
+ ActiveChannel=Channel;
+ FGenericCrashContext::SetGameData(TEXT("ShnirSessionId"),Session);
+ FGenericCrashContext::SetGameData(TEXT("ShnirChannel"),Channel);
  FGenericCrashContext::SetGameData(TEXT("ShnirBuildId"),Build);
  return true;
 }
@@ -30,7 +50,13 @@ bool UShnirLibrary::ShnirCapture(const FString& ErrorType,const FString& Message
 void UShnirLibrary::ShutdownShnir(bool Revoke){
  if(!Client)return;
  if(Revoke)Client->revoke();
+ else if(!GIsCriticalError)Client->end_session();
  Client.Reset();
+ ActiveProject.Reset();
+ ActiveBuild.Reset();
+ ActiveChannel.Reset();
+ FGenericCrashContext::SetGameData(TEXT("ShnirChannel"),TEXT(""));
+ FGenericCrashContext::SetGameData(TEXT("ShnirSessionId"),TEXT(""));
  FGenericCrashContext::SetGameData(TEXT("ShnirBuildId"),TEXT(""));
  FGenericCrashContext::SetGameData(TEXT("ShnirMap"),TEXT(""));
 }

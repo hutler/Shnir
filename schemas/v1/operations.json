@@ -254,7 +254,7 @@
   {
     "name": "get_issue",
     "since": 1,
-    "description": "get issue (Shnir v1)",
+    "description": "Get issue group status, events, fix build, history and optional POTaskUHA QA cycle with recheck signal (Shnir v1)",
     "effect": "read",
     "required_scopes": [
       "read"
@@ -299,6 +299,10 @@
     "output_schema": {
       "type": "object",
       "properties": {
+        "potask": {
+          "type": ["object", "null"],
+          "description": "Operator-imported QA snapshot. task_key, result, profile, required, checks, build_id, ci, sha256, previous and recheck are independent of release stability."
+        },
         "schema_version": {
           "const": 1
         },

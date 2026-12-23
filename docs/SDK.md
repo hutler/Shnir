@@ -1,4 +1,4 @@
-# Клиенты Shnir 0.8.0
+# Клиенты Shnir 0.8.1
 
 Поддерживаемая матрица — Windows x64 MSVC и Linux x64, Rust stable edition 2024, C ABI v1 с обёрткой C++17 и .NET 10. У всех клиентов одно ядро. Код приложения записывает событие на локальный диск. Только shnir-reporter получает адрес сервера, сертификат и проектный ingest.token. Храните очередь в приватном каталоге пользователя на локальном диске и не включайте ключи в сборку игры.
 
@@ -14,7 +14,7 @@
 |---|---|
 | Rust | [Пример panic](../crates/shnir-sdk/examples/offline.rs). Добавьте путь к rust/crates/shnir-sdk в Cargo.toml. Используйте Client::init, tag, breadcrumb, capture, flush и shutdown |
 | C/C++ | [Стабильный ABI](../sdk/cpp/shnir.h), [RAII](../sdk/cpp/shnir.hpp) и [CMake](../sdk/cpp/CMakeLists.txt). Передайте каталог с библиотекой через SHNIR_LIB. Разместите DLL рядом с exe, в Linux настройте путь к libshnir_sdk.so |
-| .NET 10 | [Пример вложенного исключения](../sdk/dotnet/Example/Program.cs). Подключите пакет Shnir.win-x64 или Shnir.linux-x64 версии 0.8.0 из каталога сборки. Объект Client реализует IDisposable через SafeHandle |
+| .NET 10 | [Пример вложенного исключения](../sdk/dotnet/Example/Program.cs). Подключите пакет Shnir.win-x64 или Shnir.linux-x64 версии 0.8.1 из каталога сборки. Объект Client реализует IDisposable через SafeHandle |
 | Unreal | [ShnirUE](UNREAL.md) использует C ABI на Win64. Стандартный Crash Reporter работает независимо |
 
 В ABI передаются валидные указатели и длины UTF-8 в байтах. Максимум 16 384 байта на аргумент. Пустая строка может иметь нулевой указатель. Строки заимствуются на время вызова. Нулевой результат init означает отсутствие клиента. shnir_call возвращает 0 при успехе, 1 при отказе и 2 при перехваченном panic. Освобождайте дескриптор ровно один раз после завершения всех вызовов. Ручной capture не устанавливает обработчик системных исключений.

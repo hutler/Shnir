@@ -102,7 +102,7 @@
 {#if details}
   <section class="headline">
     <div class="kicker"><span class="severity" data-level={details.severity}>{details.severity}</span>
-      {details.kind} / {details.issue_id} <span class="badge" data-status={details.status}>{details.status}</span>
+      {details.kind} / {details.issue_id} <span class="badge" data-status={details.status} title="Issue group status">{details.status}</span>
     </div>
     <h1>{details.title || details.issue_id}</h1>
     <p>{details.count} {details.count === 1 ? 'event' : 'events'} · First seen {time(details.first_seen)} · Last {time(details.last_seen)} UTC</p>
@@ -155,6 +155,9 @@
               <small>#{idx}</small>
               <div><code>{frame.function || frame.module || 'Unknown function'}</code>
                 <small>{frame.file || frame.module || event.exception?.module || 'Unknown file'}{frame.line ? ':'+frame.line : ''} {frame.rva != null ? '· RVA 0x' + Number(frame.rva).toString(16) : ''}</small>
+                {#if frame.file && frame.line && frame.project !== false && event.build?.sources.length}
+                  <a href="#build-sources" onclick={e=>{e.preventDefault();document.getElementById('build-sources')?.scrollIntoView();}}>Pinned sources for {event.build_id}</a>
+                {/if}
                 <small>{frame.project ? 'Project · ' : ''}{frame.quality || ''}</small>
               </div>
             </div>
@@ -170,7 +173,7 @@
           {/if}
           {#if event.build}
             {@const build = event.build}
-            <h2>Build provenance</h2>
+            <h2 id="build-sources">Build provenance</h2>
             <dl>
               <dt>Release</dt><dd>{build.release} · {build.platform}</dd>
               {#if build.ci}
@@ -183,7 +186,7 @@
               {/if}
               <dt>Channel</dt><dd>{build.channel || 'No recorded assignment'}</dd>
               {#each build.sources as source}
-                <dt>{source.kind} · {source.root}</dt><dd>{source.commit ?? source.depot + (source.branch ? '/' + source.branch : '') + ' @ ' + source.revision}{#if source.shelf_id} · shelf {source.shelf_id} v{source.shelf_version}{/if}</dd>
+                <dt>{source.kind} · {source.root}</dt><dd>{source.instance?source.instance+' · ':''}{source.commit ?? source.depot + (source.branch ? '/' + source.branch : '') + ' @ ' + source.revision}{#if source.shelf_id} · shelf {source.shelf_id} v{source.shelf_version}{/if}</dd>
               {:else}<dt>Source</dt><dd>No pinned revision</dd>{/each}
               {#each build.modules as m}
                 <dt>{m.name}</dt><dd>{m.image ? 'Image verified' : 'Missing image'} · {m.pdb ? 'PDB verified' : 'Missing PDB'}<small>{m.debug_id}</small></dd>
@@ -209,8 +212,31 @@
       {/if}
     </div>
     <aside class="group">
+      {#if details.potask}
+        {@const qa=details.potask}
+        <section class="panel box">
+          <h2>POTaskUHA · {qa.task_key}</h2>
+          {#if qa.recheck}<p class="danger">Crash returned · recheck the linked task</p>{/if}
+          <p>QA · <b>{qa.result.replaceAll('_',' ')}</b> · {qa.profile}</p>
+          <dl>
+            <dt>Test build</dt><dd>{qa.build_id} · {qa.platform}</dd>
+            <dt>Smelter</dt><dd>{qa.ci.run_id} · attempt {qa.ci.attempt_id}</dd>
+            {#each qa.required as check}
+              <dt>{check==='gpu'?'GPU':check}</dt><dd>{qa.checks[check]??'pending'}</dd>
+            {/each}
+          </dl>
+          <details><summary>Package and QA history</summary>
+            <p>SHA-256 · <code>{qa.sha256}</code></p>
+            <p>Cycle · {qa.cycle_id} · rev {qa.revision}</p>
+            {#each qa.previous as prior}
+              <p>{prior.build_id} · {prior.profile} · {prior.result.replaceAll('_',' ')} · rev {prior.revision}</p>
+            {/each}
+          </details>
+        </section>
+      {/if}
       <section class="panel box">
-        <h2>Assignment</h2>
+        <h2>Issue group</h2>
+        <small>Status applies to this group, not to an individual report.</small>
         {#if details.fix_build_id}<p>Fix build · {details.fix_build_id}</p>{/if}
         {#if canWrite}
           <form onsubmit={e => { e.preventDefault(); void save(); }}>

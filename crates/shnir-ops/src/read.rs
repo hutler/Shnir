@@ -152,6 +152,7 @@ impl App {
                     events
                 } else {
                     item["events"] = events["items"].clone();
+                    item["potask"] = self.qa_link(p, i, &item).await?;
                     let rows=q("SELECT * FROM history WHERE project=? AND issue=? ORDER BY rowid DESC LIMIT 50").bind(p).bind(i).fetch_all(self.db()).await?;
                     item["history"]=V::Array(rows.iter().map(|r|json!({"actor_id":r.get::<&str,_>("actor"),"at":r.get::<&str,_>("at"),"status":r.get::<&str,_>("status"),"owner":r.get::<&str,_>("owner")})).collect());
                     item

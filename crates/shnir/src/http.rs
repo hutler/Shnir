@@ -118,7 +118,18 @@ async fn dispatch(s: &Server, r: Request) -> Result<Response> {
         if header(h, "content-type").split(';').next() != Some("application/octet-stream") {
             return Err(Fault(415, "unsupported_type"));
         }
-        return Ok(Json(crate::unreal::receive(s, p, body).await?).into_response());
+        // Only a private forwarder can assert the trusted origin. Never infer it from XML.
+        let sender = if h.contains_key("authorization") {
+            let key = header(h, "authorization")
+                .strip_prefix("Bearer ")
+                .ok_or(UNAUTH)?;
+            let actor = app.auth(key, false, "ue").await?;
+            app.check(&actor, p, "ingest").await?;
+            Some(actor)
+        } else {
+            None
+        };
+        return Ok(Json(crate::unreal::receive(s, p, body, sender).await?).into_response());
     }
     if method == "POST" && segments == ["session"] {
         let input = parse(body).await?;
@@ -359,6 +370,7 @@ async fn dispatch(s: &Server, r: Request) -> Result<Response> {
             app.audit(&a, "revoke", p, actor).await?;
             json!({"revoked":true})
         }
+        ("POST", ["projects", p, "potask"]) => app.potask(&a, p, &v).await?,
         ("POST", ["projects", p, "review"]) => app.review(&a, p, &v).await?,
         ("POST", ["projects", p, "changes"]) => app.publish_changes(&a, p, &v).await?,
         ("POST", ["projects", p, "links"]) => app.link_task(&a, p, &v).await?,

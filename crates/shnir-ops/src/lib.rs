@@ -11,6 +11,7 @@ pub mod diagnostics;
 pub mod files;
 pub mod ingest;
 mod investigation;
+mod potask;
 pub mod read;
 mod releases;
 #[cfg(test)]

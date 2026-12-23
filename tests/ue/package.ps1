@@ -31,6 +31,9 @@ if ($WithPlugin) {
     (Get-Content $rules).Replace('"Engine"','"Engine","ShnirUE"') | Set-Content $rules
     $cpp="$out/Source/Probe/Probe.cpp"
     (Get-Content $cpp).Replace('StartupModule() override {','StartupModule() override { extern void RegisterProbeSdk(); RegisterProbeSdk();').Replace(' FPlatformMisc::RequestExit(false);',' if(!FParse::Param(FCommandLine::Get(),TEXT("TestSdk"))) FPlatformMisc::RequestExit(false);') | Set-Content $cpp
+    $source=Get-Content -Raw -LiteralPath $cpp
+    $source=$source.Replace(' FGenericCrashContext::SetGameData(TEXT("ShnirBuildId")',' if(FParse::Param(FCommandLine::Get(),TEXT("TestLaunch"))) { extern void StartProbeSession(); StartProbeSession(); } FGenericCrashContext::SetGameData(TEXT("ShnirBuildId")')
+    Set-Content -LiteralPath $cpp -Value $source
     Add-Content "$out/Config/DefaultGame.ini" '+DirectoriesToAlwaysCook=(Path="/Game")'
     & (Join-Path $Engine 'Build/BatchFiles/Build.bat') ProbeEditor Win64 Development "-Project=$out/Probe.uproject" -NoHotReloadFromIDE
     if ($LASTEXITCODE) { throw 'Editor build failed' }

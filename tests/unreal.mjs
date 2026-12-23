@@ -11,6 +11,8 @@ import {mkdtempSync,readFileSync,rmSync,statSync,writeFileSync,createReadStream,
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 const native=process.argv.includes('--native')
+const launches=native&&process.argv.includes('--sessions')
+let telemetry
 const root=mkdtempSync(resolve('target/qa-ue-'))
 const binary=resolve(process.env.SHNIR_EXE||'target/debug/shnir'+(process.platform==='win32'?'.exe':''))
 const socket=createServer().listen(0,'127.0.0.1')
@@ -31,10 +33,10 @@ async function until(fn){
  for(let i=0;i<240;i++){const value=await fn();if(value)return value;await delay(250)}
  throw Error('Timed out waiting for '+fn)
 }
-function upload(payload,project='probe'){
+function upload(payload,project='probe',token=telemetry){
  return new Promise((ok,fail)=>{
    const req=request(url+'/api/v1/ue/'+project+'?UserID=private-probe',{ca,agent:false,method:'POST',
-    headers:{'content-type':'application/octet-stream','content-length':payload.length}},res=>{
+    headers:{...token?{authorization:'Bearer '+token}:{},'content-type':'application/octet-stream','content-length':payload.length}},res=>{
     let s='';res.on('data',b=>s+=b);res.on('end',()=>ok({status:res.statusCode,...JSON.parse(s)}))
    })
    req.setTimeout(30000,()=>req.destroy(Error('timeout')))
@@ -43,7 +45,7 @@ function upload(payload,project='probe'){
 }
 function make(kind,num,version='5.8.4-58902052+++UE5+Release-5.8',prefix='',name='CrashContext.runtime-xml'){
  const id='UECC-Windows-'+String(num).padStart(32,'0')+'_0000'
- const xml=Buffer.from(prefix+'<FGenericCrashContext><RuntimeProperties><CrashGUID>'+id+'</CrashGUID><CrashType>'+kind+'</CrashType><EngineVersion>'+version+'</EngineVersion><UserDescription>private-probe run a command</UserDescription><UserName>private-probe</UserName></RuntimeProperties><GameData><ShnirMap>Entry</ShnirMap><ShnirBuildId>probe-584</ShnirBuildId><Other>private-probe</Other></GameData></FGenericCrashContext>')
+ const xml=Buffer.from(prefix+'<FGenericCrashContext><RuntimeProperties><CrashGUID>'+id+'</CrashGUID><CrashType>'+kind+'</CrashType><EngineVersion>'+version+'</EngineVersion><UserDescription>private-probe run a command</UserDescription><UserName>private-probe</UserName></RuntimeProperties><GameData><ShnirMap>Entry</ShnirMap><ShnirBuildId>probe-584</ShnirBuildId><ShnirSessionId>'+String(num).padStart(32,'0')+'</ShnirSessionId><ShnirChannel>qa</ShnirChannel><Other>private-probe</Other></GameData></FGenericCrashContext>')
  const n=i=>{const b=Buffer.alloc(4);b.writeUInt32LE(i);return b}
  const field=s=>{const b=Buffer.alloc(260);b.write(s);return Buffer.concat([n(260),b])}
  const log=Buffer.from('LogGame: Warning: private-probe\nLogGame: Error: private-probe')
@@ -62,7 +64,11 @@ try{
  for(const role of ['operator','publisher','agent']){
   cli('admin','token','issue','probe',role,role,'--out',join(data,role+'.token'),...role==='agent'?['--owner','qa']:[])
  }
- const expected=['Crash','Assert','Ensure']
+ const expected=launches?['Crash']:['Crash','Assert','Ensure']
+ const tokenFile=join(data,'host.token')
+ cli('admin','token','issue','probe','host','ingest','--trusted-sessions','--out',tokenFile)
+ const hostKey=readFileSync(tokenFile,'utf8').trim()
+ if(launches)telemetry=hostKey
  const staged=resolve('target/ue/Saved/StagedBuilds/Windows')
  const image=join(staged,'Probe/Binaries/Win64/Probe.exe')
  const pdb=resolve('target/ue/Binaries/Win64/Probe.pdb')
@@ -100,7 +106,13 @@ try{
  }
  for(const [index,kind] of expected.entries()){
    if(native){
-    const game=spawn(image,['-unattended','-NoAnalytics','-NoSound','-nullrhi','-NoSplash','-UserDir='+join(root,kind),'-Test'+kind],{cwd:root,windowsHide:true,stdio:'ignore',timeout:60000})
+    if(launches){
+      for(let n=0;n<9;n++){
+        const clean=spawn(image,['-TestLaunch','-unattended','-NoAnalytics','-NoSound','-nullrhi','-NoSplash','-UserDir='+join(root,kind)],{cwd:root,windowsHide:true,stdio:'ignore',timeout:45000})
+        assert.equal((await once(clean,'exit'))[0],0)
+      }
+    }
+    const game=spawn(image,[...launches?['-TestLaunch']:[],'-unattended','-NoAnalytics','-NoSound','-nullrhi','-NoSplash','-UserDir='+join(root,kind),'-Test'+kind],{cwd:root,windowsHide:true,stdio:'ignore',timeout:60000})
     const [exit]=await once(game,'exit')
     assert.equal(exit===0,kind==='Ensure')
     await until(()=>events.length>index)
@@ -150,6 +162,9 @@ try{
     assert.equal(ue.classification,item.kind)
     assert.equal(ue.map,'Entry')
     if(!native){
+      assert.equal(item.source,'client')
+      assert.equal(item.session_id,String(idx+1).padStart(32,'0'))
+      assert.equal(item.channel,'qa')
       if(idx===1)assert(ctx.missing.includes('ue_version_unverified'))
       assert(ctx.missing.includes('build_unregistered'))
       assert.equal(ue.log_levels,idx===2?null:'Warning,Error')
@@ -157,7 +172,59 @@ try{
     assert.doesNotMatch(JSON.stringify({item,ctx}),/private-probe|UserDescription|CrashContext|UserID|<GameData>|shn_[a-f0-9]{32}/i)
     console.log(item.kind,ue.compatibility,item.trace?.status,item.trace?.frames?.filter(f=>f.project).map(f=>[f.file,f.line]).slice(0,5))
  }
- assert.equal(cli('operator','issues','list','probe').items.reduce((s,i)=>s+i.count,0),3)
+ assert.equal(cli('operator','issues','list','probe').items.reduce((s,i)=>s+i.count,0),expected.length)
+ if(!native){
+   // A copied session ID sent through the public Crash Reporter cannot affect trusted QA.
+   const sid='1'.repeat(32)
+   const start={schema_version:1,event_id:'s1',session_id:sid,occurred_at:'2026-01-01T00:00:00Z',kind:'session_start',severity:'info',environment:'game',build_id:'probe-584',channel:'qa'}
+   const post=event=>new Promise((ok,fail)=>{
+    const req=request(url+'/api/v1/projects/probe/events',{ca,method:'POST',headers:{authorization:'Bearer '+hostKey,'content-type':'application/json'}},res=>{res.resume();ok(res.statusCode)})
+    req.on('error',fail);req.end(JSON.stringify(event))
+   })
+   assert.equal(await post(start),202)
+   const stats=()=>cli('operator','qa','probe','probe-584','--channel','qa').summary
+   const payload=make('Crash',sid)
+   await delay(1100)
+   assert.equal((await upload(payload,'probe','invalid')).status,401)
+   assert.equal((await upload(payload)).status,200)
+   assert.equal(stats().crashed,0)
+   const valid=make('Crash','2'.repeat(32))
+   const accepted=await upload(valid,'probe',hostKey)
+   assert.equal(accepted.status,200)
+   assert.equal(stats().crashed,0)
+   assert.equal(await post({...start,event_id:'s2',session_id:'2'.repeat(32)}),202)
+   assert.equal(stats().crashed,1)
+   await delay(500)
+   assert.equal((await upload(valid,'probe',hostKey)).receipt_id,accepted.receipt_id)
+   assert.equal(stats().crashed,1)
+   cli('admin','token','revoke','probe','host')
+   assert.equal((await upload(valid,'probe',hostKey)).status,401)
+   console.log('UE trusted relay, public isolation, late start, replay and revocation passed')
+ }
+ if(launches){
+    const folder=join(root,'Crash')
+    const files=readdirSync(folder,{recursive:true}).filter(s=>s.endsWith('.event'))
+    const records=files.map(f=>JSON.parse(readFileSync(join(folder,f))).event)
+    assert.equal(records.length,19)
+    const starts=records.filter(e=>e.kind==='session_start')
+    assert.equal(new Set(starts.map(e=>e.session_id)).size,10)
+    const crash=read(events[0].result.event_id)
+    assert.equal(crash.source,'trusted')
+    assert(starts.some(e=>e.session_id===crash.session_id))
+    const stats=()=>cli('operator','qa','probe','probe-584','--channel','qa').summary
+    assert.equal(stats().started,0)
+    const queue=resolve(folder,files[0],'../..')
+    const reporter=resolve(process.env.SHNIR_REPORTER||'target/debug/shnir-reporter.exe')
+    const send=()=>spawnSync(reporter,['--project','probe','--queue',queue,'--ca',join(data,'cert.pem'),'--token-file',tokenFile,'--server',url],{windowsHide:true,encoding:'utf8',timeout:30000})
+    const sent=send()
+    assert.equal(sent.status,0,sent.stderr)
+    await until(()=>stats().started===10)
+    const m=stats()
+    assert.deepEqual([m.started,m.clean,m.crashed,m.coverage,m.stability,m.recommendation],[10,9,1,100,90,'unknown'])
+    assert.equal((await upload(events[0].payload)).receipt_id,events[0].result.receipt_id)
+    assert.deepEqual(stats(),m)
+    console.log('Win64 sessions: 10 launches / 9 clean / 1 native crash, 100% coverage, unknown QA, no duplicates')
+ }
  if(native&&process.argv.includes('--plugin')){
    const session=join(root,'Plugin')
    const game=async(...extra)=>{
@@ -166,11 +233,13 @@ try{
    }
    const records=()=>readdirSync(session,{recursive:true}).filter(s=>s.endsWith('.event')).map(s=>JSON.parse(readFileSync(join(session,s))).event)
    await game()
-   assert.deepEqual(records().map(e=>e.exception.type).sort(),['BlueprintError','NativeError'])
-   assert(records().every(e=>e.tags.scene==='qa'&&e.tags.map==='Entry'&&e.breadcrumbs.at(-1).action==='begin'))
+   assert.deepEqual(records().filter(e=>e.exception).map(e=>e.exception.type).sort(),['BlueprintError','NativeError'])
+   assert.equal(records().length,4)
+   assert.equal(new Set(records().map(e=>e.session_id)).size,1)
+   assert(records().filter(e=>e.exception).every(e=>e.tags.scene==='qa'&&e.tags.map==='Entry'&&e.breadcrumbs.at(-1).action==='begin'))
    await game('-NoConsent')
    assert.equal(records().length,0)
-   assert.equal(events.length,3)
+   assert.equal(events.length,expected.length)
    console.log('ShnirUE C++ + Blueprint, consent off, native reporter passed')
  }
  console.log('UE acceptance subset passed')

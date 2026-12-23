@@ -137,6 +137,22 @@ enum Command {
         #[command(flatten)]
         options: bridge::BeadsOptions,
     },
+    /// Read one stack frame's line from pinned Git or Lode sources locally.
+    Source {
+        #[command(flatten)]
+        options: bridge::SourceOptions,
+    },
+    /// Review a trusted POTaskUHA qa.get export, then apply the exact preview.
+    Potask {
+        project: String,
+        issue: String,
+        build: String,
+        file: PathBuf,
+        #[arg(long)]
+        instance: String,
+        #[arg(long)]
+        approve: Option<String>,
+    },
     Review {
         project: String,
         proposal: String,
@@ -636,6 +652,13 @@ async fn run(c: Cli) -> Result<Option<V>> {
         Changes{project,base,build,config,publish}=>return Ok(Some(bridge::changes(&r,&project,&base,&build,&config,publish).await?)),
         Beads{options}=>return Ok(Some(bridge::beads(&r,options).await?)),
         Qa{project,build,channel,environment}=>return Ok(Some(r.call("get_crash_statistics".into(),json!({"project_id":project,"build_id":build,"channel":channel,"environment":environment,"source":"trusted"}),false).await?)),
+        Source{options}=>return Ok(Some(bridge::source(&r,options).await?)),
+        Potask{project,issue,build,file,instance,approve}=>{
+           ensure!(shnir_protocol::id(&project),"invalid project");
+           let export=read(&file)?;
+           let qa=bridge::qa_export(&export,&instance,&project,&issue)?;
+           post(&format!("/projects/{project}/potask")).json(&json!({"issue_id":issue,"build_id":build,"instance":instance,"qa":qa,"approve":approve}))
+        },
         Review{project,proposal,decision,revision,reason}=>{
            ensure!(shnir_protocol::id(&project),"invalid project");
            post(&format!("/projects/{project}/review")).json(&json!({"proposal_id":proposal,"decision":decision,"revision":revision,"reason":reason}))

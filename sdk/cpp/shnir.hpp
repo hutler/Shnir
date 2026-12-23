@@ -20,6 +20,8 @@ public:
   bool capture(std::string_view type,std::string_view message){return call(SHNIR_CAPTURE,type,message);}
   bool flush(uint32_t ms){return call(SHNIR_FLUSH,{},{},ms);}
   bool start_session(std::string_view channel){return call(SHNIR_START,channel);}
+  // Generate a new 32-digit hex GUID for each game process. Share it with the native crash reporter.
+  bool start_session(std::string_view channel,std::string_view guid){return call(SHNIR_START_WITH_ID,channel,guid);}
   bool end_session(){return call(SHNIR_END);}
   bool crash(std::string_view type,std::string_view message){return call(SHNIR_CRASH,type,message);}
   bool revoke(){return call(SHNIR_REVOKE);}

@@ -10,6 +10,8 @@ public:
  UFUNCTION(BlueprintCallable,Category="Shnir")
  static bool InitializeShnir(const FString& Project, const FString& Build, bool Consent);
  UFUNCTION(BlueprintCallable,Category="Shnir")
+ static bool InitializeShnirSession(const FString& Project, const FString& Build, bool Consent, const FString& Channel);
+ UFUNCTION(BlueprintCallable,Category="Shnir")
  static bool ShnirTag(const FString& Key,const FString& Value);
  UFUNCTION(BlueprintCallable,Category="Shnir")
  static bool ShnirContext(const FString& MapName);

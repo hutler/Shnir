@@ -73,9 +73,11 @@ try{
  let first,next
  if(process.env.SHNIR_LODE_HARNESS){
   const {setupLode}=await import(pathToFileURL(resolve(process.env.SHNIR_LODE_HARNESS)).href)
-  depot=await setupLode(join(tmp,'depot'))
+  depot=await setupLode(join(tmp,'depot'),dir=>writeFileSync(join(dir,'scene.cpp'),'int value = 1;\n'))
   first=depot.cli(depot.writer,'log','--depot','game','--branch','main','-n','1').revisions[0].rev
+  writeFileSync(join(depot.writer,'scene.cpp'),'int value = 2;\n')
   next=depot.advance().rev
+  writeFileSync(join(depot.writer,'scene.cpp'),'int value = 3;\n')
   writeFileSync(join(depot.writer,'marker.txt'),'three')
   depot.cli(depot.writer,'commit','-m','Later')
   roots.assets={origin:depot.env.LODE_SERVER,module:'game.exe'}
@@ -83,7 +85,7 @@ try{
  const register=async(build_id,commit,revision)=>{
   const sources=[{kind:'git',root:'code',commit}]
   if(revision)sources.push({kind:'lode',root:'assets',instance:'127.0.0.1',port:Number(new URL(roots.assets.origin).port),depot:'game',branch:'main',revision})
-  await api('publisher',P+'/builds','POST',{schema_version:1,build_id,release:'1',platform:'windows-x64',sources,
+  await api('publisher',P+'/builds','POST',{schema_version:1,build_id,release:'1',platform:'windows-x64',sources,...build_id==='c'?{previous:'b'}:{},
    ci:{provider:'smelter',instance:'lab',project:'tide',run_id:'r'+build_id,attempt_id:'a1'},
    package:{name:'game.exe',size:10,sha256:build_id.repeat(64)}})
  }
@@ -270,6 +272,9 @@ try{
  assert.equal(empty.coverage,null)
  assert.equal(empty.stability,null)
  assert.equal(empty.recommendation,'unknown')
+ await page.goto(url+'/#project=tide&view=releases&channel=qa&build_id=a')
+ await page.getByText('Not enough data · no launches').waitFor()
+ await page.goto(url+'/#project=tide&view=overview')
  const pending={...event('a',999,'session_start'),occurred_at:new Date(Date.now()-10000).toISOString()}
  delete pending.channel
  await send(pending)
@@ -314,6 +319,12 @@ try{
   const related=await call(tool('get_related_changes',{...pair,event_id:other}),local)
   assert(related.items.some(i=>i.candidate&&i.path==='scene.cpp'),JSON.stringify(related))
  }
+ const sourceArgs=['source',project_id,other,'0','--config',path,'--root']
+ cliFailure('operator',...sourceArgs,'code','--file','../scene.cpp')
+ for(const root of Object.keys(roots)){
+  const line=JSON.parse(execFileSync(exe,args('operator',...sourceArgs,root,'--file','scene.cpp'),{...options,env:{...process.env,...depot?.env}}))
+  assert.equal(line.text,'int value = 2;')
+ }
  const verify=build_id=>op('verify_fix',{...pair,build_id,issue_id,proposal_id,channel:'qa'})
  const pass=await summary({build_id:'b'})
  assert.equal(pass.recommendation,'pass')
@@ -337,6 +348,73 @@ try{
  assert.equal(deliveries[0].body.value,'fail')
  cli('publisher','builds','assign',project_id,'b','qa')
  assert.deepEqual(await summary(cfg),fail)
+ // POTaskUHA qa.get snapshots. The task is external and the issue remains a Shnir group.
+ const qaFile=join(tmp,'qa.json')
+ const candidate={id:'package-4',origin:'smelter',quality:'confirmed',instance:'lab',project:'tide',
+   run_id:'rb',attempt_id:'a1',platform:'windows-x64',package:{name:'game.exe',size:10,sha256:'b'.repeat(64)},
+   sources:[{kind:'git',oid:b},...depot?[{kind:'lode',instance:'127.0.0.1',depot:'game',revision:next,branch:'main'}]:[]]}
+ const automated={kind:'automation',profile:'animation',result:'passed'}
+ const gpu={kind:'gpu',profile:'animation',result:'passed',device:'test host',graphics_api:'D3D12'}
+ const qa={task_id:'q1',revision:3,profile:'animation',cycle_id:'cycle-4',candidate_id:candidate.id,candidate,
+   checks:[automated],verdicts:[],incidents:[{instance:'studio',issue_id,project:project_id,task_id:'q1',task_key:'QA-2'}]}
+ const command=['potask',project_id,issue_id,'b',qaFile,'--instance','studio']
+ const save=()=>writeFileSync(qaFile,JSON.stringify({data:qa}))
+ const current=()=>op('get_issue',{issue_id})
+ const apply=plan=>cli('operator',...command,'--approve',plan.plan_id)
+ save()
+ cliFailure('bot',...command)
+ const preview=cli('operator',...command)
+ assert.equal(preview.qa.result,'awaiting_qa')
+ assert.equal((await current()).potask,null)
+ assert.equal(apply(preview).status,'Investigating')
+ const verdict={cycle_id:qa.cycle_id,id:'verdict-4',candidate_id:candidate.id,candidate,checks:[automated],result:'passed',comment:'not for upload'}
+ qa.revision++
+ qa.verdicts=[verdict]
+ save()
+ cliFailure('operator',...command)
+ verdict.checks.push(gpu)
+ save()
+ const approved=cli('operator',...command)
+ assert(!JSON.stringify(approved).includes('not for upload'))
+ assert.equal(approved.next_status,'Resolved')
+ cliFailure('operator',...command,'--approve',preview.plan_id)
+ candidate.attempt_id='a2'
+ save()
+ cliFailure('operator',...command,'--approve',approved.plan_id)
+ candidate.attempt_id='a1'
+ save()
+ assert.equal(apply(approved).status,'Resolved')
+ assert.equal(apply(approved).repeated,true)
+ const linked=await current()
+ assert.equal(linked.fix_build_id,'b')
+ assert.equal(linked.potask.checks.gpu,'passed')
+ await page.goto(url+'/#project=tide&issue='+issue_id)
+ await page.getByText('POTaskUHA · QA-2').waitFor()
+ const later=await send({...event('c',500,'crash'),occurred_at:new Date(Date.now()+2000).toISOString()})
+ await until(async()=>(await current()).potask.recheck)
+ assert.equal((await op('get_event',{event_id:later})).issue_id,issue_id)
+ assert.equal(apply(approved).status,'Regressed')
+ assert.equal((await current()).potask.build_id,'b')
+ qa.revision=2
+ save()
+ cliFailure('operator',...command)
+ qa.revision=5
+ qa.cycle_id='cycle-5'
+ qa.candidate_id='package-retry'
+ qa.candidate={...candidate,id:qa.candidate_id}
+ qa.verdicts=[{...verdict,id:'verdict-5',result:'failed',cycle_id:qa.cycle_id,candidate_id:qa.candidate_id,
+    candidate:qa.candidate,checks:[{...automated,result:'failed'}]},verdict]
+ save()
+ const failed=cli('operator',...command)
+ assert.equal(apply(failed).status,'Open')
+ assert.equal((await current()).potask.previous[0].verdict_id,'verdict-4')
+ qa.revision=6
+ qa.cycle_id=verdict.cycle_id
+ qa.candidate_id=candidate.id
+ qa.candidate=candidate
+ save()
+ cliFailure('operator',...command)
+ console.log('M8.1 QA export, missing GPU, immutable candidate, replay, stale revision, linked regression')
  cli('admin','token','revoke',project_id,'bot')
  await remote(rpc('tools/list'),'bot',401)
  await stop(agent)

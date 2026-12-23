@@ -6,7 +6,7 @@ extern "C" {
 #endif
 typedef struct shnir_client shnir_client;
 typedef struct { const char *ptr; size_t len; } shnir_text;
-enum { SHNIR_TAG=1, SHNIR_BREADCRUMB=2, SHNIR_CAPTURE=3, SHNIR_FLUSH=4, SHNIR_REVOKE=5, SHNIR_EXCEPTION=6, SHNIR_START=7, SHNIR_END=8, SHNIR_CRASH=9 };
+enum { SHNIR_TAG=1, SHNIR_BREADCRUMB=2, SHNIR_CAPTURE=3, SHNIR_FLUSH=4, SHNIR_REVOKE=5, SHNIR_EXCEPTION=6, SHNIR_START=7, SHNIR_END=8, SHNIR_CRASH=9, SHNIR_START_WITH_ID=10 };
 /* ABI 1, cdecl. Valid UTF-8 bytes, max 16384, borrowed for the call.
    NULL is allowed only for zero bytes. Init returns NULL on denial or error.
    Release a successful handle once, after all calls have finished. */

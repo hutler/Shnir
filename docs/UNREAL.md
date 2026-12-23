@@ -1,5 +1,7 @@
 # Приём Unreal Engine на стенде
 
+Для Shnir 0.8.1 см. [связь запусков с отчётами, проверку исходников и вердикты QA](UE-QA.md).
+
 ## T050. Граница протокола
 
 Проверяемая пара — UE 5.8.4 Win64 Development и штатный CrashReportClient.exe ++UE5+Release-5.8-CL-58902052. Конфигурация следует [руководству Epic по Crash Reporting](https://dev.epicgames.com/documentation/en-us/unreal-engine/crash-reporting-in-unreal-engine). Для версии 5.9 совместимость пока не установлена.
@@ -48,7 +50,7 @@ node tests/unreal.mjs --native
 
 Скопируйте [ShnirUE](../plugins/unreal/ShnirUE) в Plugins/ShnirUE своего проекта. Создайте внутри него ThirdParty и положите туда shnir.h, shnir.hpp, shnir_sdk.dll и shnir_sdk.dll.lib. Включите ShnirUE в проекте и добавьте зависимость ShnirUE в Build.cs модуля, использующего C++. Пересоберите Editor и игру. Вызовы выполняются на игровом потоке. Модуль не устанавливает обработчик аварий и не хранит ключ сервера.
 
-Вызовите InitializeShnir с ID проекта, ID зарегистрированной сборки и фактическим согласием. ShnirTag записывает разрешённую метку, ShnirContext — короткое имя карты, ShnirBreadcrumb — действие, ShnirCapture — обработанную ошибку. В C++ используйте UShnirLibrary из ShnirLibrary.h. В Blueprint эти же функции находятся в категории Shnir. Очередь размещена в Saved/Shnir проекта. Для доставки используйте shnir-reporter с этим каталогом. При отзыве вызовите ShutdownShnir(true) до отключения модуля. При обычном завершении используйте ShutdownShnir(false). Политика встроенного Crash Reporter настраивается отдельно.
+Вызовите InitializeShnirSession с ID проекта, ID зарегистрированной сборки, фактическим согласием и каналом. Прежняя InitializeShnir выбирает канал unknown. ShnirTag записывает разрешённую метку, ShnirContext — короткое имя карты, ShnirBreadcrumb — действие, ShnirCapture — обработанную ошибку. В C++ используйте UShnirLibrary из ShnirLibrary.h. В Blueprint эти же функции находятся в категории Shnir. Очередь размещена в Saved/Shnir проекта. Для доставки используйте shnir-reporter с этим каталогом. При отзыве вызовите ShutdownShnir(true) до отключения модуля. При обычном завершении используйте ShutdownShnir(false). Политика встроенного Crash Reporter настраивается отдельно.
 
 Для удаления сначала отключите вызовы и зависимости Blueprint/C++, затем отключите ShnirUE, удалите каталог плагина и пересоберите приложение. Проверьте конфигурацию DataRouterUrl отдельно. Отключение модуля не запрещает штатный отчёт о сбое.
 
