@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Session, link, message, type Access, type Project } from './api';
+  import Feedback from './Feedback.svelte';
   import Releases from './Releases.svelte';
   import Feed from './Feed.svelte';
   import Detail from './Detail.svelte';
@@ -156,7 +157,7 @@
     {:else}
       {#if !issue}
         <nav class="tabs" aria-label="Project views">
-          {#each [['issues','Issues'],['overview','Overview'],['releases','Releases']] as [id,title]}
+          {#each [['issues','Issues'],['overview','Overview'],['releases','Releases'],['feedback','Feedback']] as [id,title]}
             <a class:current={(query.get('view')??'issues')===id} href={link(project.project_id,new URLSearchParams({view:id}))}>{title}</a>
           {/each}
         </nav>
@@ -164,6 +165,8 @@
       {#key route + ':' + project.project_id}
         {#if issue}
           <Detail {client} {access} {project} {query} {issue} />
+        {:else if query.get('view')==='feedback'}
+          <Feedback {client} {access} {query} project={project.project_id} archived={project.archived} />
         {:else if ['overview','releases'].includes(query.get('view')??'')}
           <Releases {client} project={project.project_id} {query} />
         {:else}

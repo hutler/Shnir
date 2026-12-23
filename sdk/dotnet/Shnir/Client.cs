@@ -55,6 +55,7 @@ public sealed class Client : SafeHandle
     public bool Capture(string type,string message)=>Call(3,type,message);
     public bool Flush(uint ms)=>Call(4,timeout:ms);
     public bool StartSession(string channel)=>Call(7,channel);
+    public bool StartSession(string channel, Guid sessionId)=>Call(10,channel,sessionId.ToString("N"));
     public bool EndSession()=>Call(8);
     public bool StartMonitor(string origin)=>Call(12,origin);
     public bool FrameUs(uint us)=>!IsInvalid && !IsClosed && shnir_call(this,13,default,default,us)==0;

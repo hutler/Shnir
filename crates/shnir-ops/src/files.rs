@@ -58,16 +58,22 @@ impl App {
         Ok(201)
     }
     pub async fn download(&self, a: &Actor, p: &str, id: &str, fid: &str) -> Result<PathBuf> {
-        self.check(a, p, "raw.read").await?;
-        let name: String = scalar(
-            "SELECT path FROM files WHERE project=? AND id=? AND fid=? AND state='available'",
-        )
-        .bind(p)
-        .bind(id)
-        .bind(fid)
-        .fetch_optional(self.db())
-        .await?
-        .ok_or(MISSING)?;
+        self.check(a, p, "read").await?;
+        if !a.allow("raw.read") && !a.allow("feedback.image") {
+            return Err(DENY);
+        }
+        let row=q("SELECT f.kind,e.accepted,f.path FROM files f JOIN events e ON e.project=f.project AND e.id=f.id WHERE f.project=? AND f.id=? AND f.fid=? AND f.state='available'").bind(p).bind(id).bind(fid).fetch_optional(self.db()).await?.ok_or(MISSING)?;
+        if row.get::<&str, _>("kind") == "screenshot" {
+            if !a.allow("feedback.image") {
+                return Err(DENY);
+            }
+            if row.get::<i64, _>("accepted") <= now() - 7 * 86400 {
+                return Err(MISSING);
+            }
+        } else if !a.allow("raw.read") {
+            return Err(DENY);
+        }
+        let name = row.get::<Option<&str>, _>("path").ok_or(MISSING)?;
         let path = self.store.root.join("blobs").join(name);
         if !fs::symlink_metadata(&path).await.is_ok_and(|m| m.is_file()) {
             return Err(MISSING);

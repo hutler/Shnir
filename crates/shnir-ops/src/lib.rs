@@ -8,6 +8,7 @@ use std::sync::Arc;
 mod analysis;
 pub mod builds;
 pub mod diagnostics;
+mod feedback;
 pub mod files;
 mod hardware;
 pub mod ingest;
@@ -114,7 +115,7 @@ impl App {
             || archived
                 && matches!(
                     scope,
-                    "write" | "ingest" | "publish" | "agent.propose" | "ai.ask"
+                    "write" | "feedback.submit" | "ingest" | "publish" | "agent.propose" | "ai.ask"
                 )
         {
             return Err(DENY);
@@ -127,7 +128,14 @@ impl App {
         let actor = req(v, "actor_id")?;
         if !matches!(
             role,
-            "ingest" | "reader" | "operator" | "agent" | "publisher" | "maintainer"
+            "ingest"
+                | "reader"
+                | "tester"
+                | "reviewer"
+                | "operator"
+                | "agent"
+                | "publisher"
+                | "maintainer"
         ) {
             return Err(BAD);
         }
@@ -236,8 +244,10 @@ impl Actor {
             "maintenance" => matches!(self.role.as_str(), "admin" | "maintainer"),
             "read" => matches!(
                 self.role.as_str(),
-                "admin" | "agent" | "operator" | "reader"
+                "admin" | "agent" | "operator" | "reader" | "tester" | "reviewer"
             ),
+            "feedback.submit" => matches!(self.role.as_str(), "tester" | "operator" | "admin"),
+            "feedback.image" => self.role == "reviewer",
             "write" => matches!(self.role.as_str(), "operator" | "admin"),
             "raw.read" => self.raw && matches!(self.role.as_str(), "reader" | "operator"),
             "publish" => self.role == "publisher",
@@ -250,6 +260,8 @@ impl Actor {
             "read",
             "write",
             "raw.read",
+            "feedback.submit",
+            "feedback.image",
             "admin",
             "maintenance",
             "ingest",

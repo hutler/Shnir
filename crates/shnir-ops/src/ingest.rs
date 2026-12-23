@@ -9,6 +9,7 @@ fn meta(v: &V) -> Result<()> {
     let mut ids = HashSet::new();
     for f in v["attachments"].as_array().into_iter().flatten() {
         let cap = match f["kind"].as_str() {
+            Some("screenshot") => return Err(BAD),
             Some("minidump") => 64,
             Some("log") => 2,
             _ => 4,
@@ -59,7 +60,10 @@ impl App {
         if v["schema_version"] != 1 {
             return Err(Fault(422, "unsupported_version"));
         }
-        if !shnir_protocol::event(v) {
+        if !shnir_protocol::event(v)
+            || v["kind"] == "feedback"
+            || req(v, "event_id")?.starts_with("fb-")
+        {
             return Err(BAD);
         }
         let session = matches!(

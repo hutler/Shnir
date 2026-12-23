@@ -34,6 +34,7 @@ jobs:
       - run: node tests/maintenance.mjs
       - run: node tests/backup.mjs
       - run: node tests/observer.mjs
+      - run: node tests/feedback.mjs
       - run: node tests/unreal.mjs
       - run: node tests/investigate.mjs
       - run: node tests/deploy.mjs

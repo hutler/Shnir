@@ -180,6 +180,9 @@ impl App {
                 )
                 .map_err(|_| BAD)?;
                 let source = r.get::<&str, _>("trust");
+                if data["kind"] == "feedback" && r.get::<i64, _>("accepted") <= now() - 2592000 {
+                    return Err(Fault(410, "expired"));
+                }
                 if data["kind"] != "feedback" {
                     let tr = self.trace(p, &event_id).await?;
                     if tr["version"] != 0 || data["kind"] == "crash" {
