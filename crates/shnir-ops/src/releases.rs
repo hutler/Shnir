@@ -21,8 +21,15 @@ impl Counts {
     }
     fn metrics(&self, policy: &V, trusted: bool) -> V {
         let d = self.c + self.k;
-        let stability = (d > 0).then(|| 100. * self.k as f64 / d as f64);
-        let coverage = (self.n > 0).then(|| 100. * d as f64 / self.n as f64);
+        let percent = |count: i64, total: i64| {
+            if total > 0 {
+                Some(100. * count as f64 / total as f64)
+            } else {
+                None
+            }
+        };
+        let stability = percent(self.k, d);
+        let coverage = percent(d, self.n);
         let minimum = policy["min_known"].as_i64().unwrap_or(100).max(1);
         let required = policy["min_coverage"].as_f64().unwrap_or(95.);
         let threshold = policy["min_stability"].as_f64().unwrap_or(99.);
@@ -37,6 +44,18 @@ impl Counts {
         json!({"started":self.n,"crashed":self.c,"clean":self.k,"known":d,"unknown":self.n-d-self.pending,"pending":self.pending,"stability":stability,"coverage":coverage,"recommendation":qa,"thresholds":{"min_known":minimum,"min_coverage":required,"min_stability":threshold}})
     }
 }
+#[test]
+fn missing_denominators_are_distinct_from_zero_coverage() {
+    let mut counts = Counts::default();
+    let empty = counts.metrics(&V::Null, true);
+    assert!(empty["stability"].is_null() && empty["coverage"].is_null());
+    counts.add(false, false, true);
+    let pending = counts.metrics(&V::Null, true);
+    assert!(pending["stability"].is_null());
+    assert_eq!(pending["coverage"], 0.0);
+    assert_eq!(pending["recommendation"], "unknown");
+}
+
 pub(super) fn date(v: &V, k: &str) -> Result<Option<String>> {
     v[k].as_str()
         .map(|s| {
