@@ -67,11 +67,17 @@ impl Store {
             .filename(root.join("shnir.db"))
             .create_if_missing(true)
             .journal_mode(SqliteJournalMode::Wal)
+            // SQLite allocates a separate page cache for every pooled connection.
+            // Negative cache_size is a target in KiB, independent of page size.
+            .pragma("cache_size", "-512")
             .foreign_keys(true)
             .synchronous(SqliteSynchronous::Full)
             .busy_timeout(Duration::from_secs(8));
         let db = SqlitePoolOptions::new()
             .max_connections(6)
+            // Keep active local connections (and their caches) across long runs.
+            // The idle timeout still retires connections used only during bursts.
+            .max_lifetime(None)
             .connect_with(opts)
             .await?;
         let version: i64 = sqlx::query_scalar("PRAGMA user_version")

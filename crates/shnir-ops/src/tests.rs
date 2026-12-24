@@ -28,6 +28,22 @@ async fn rig() -> (tempfile::TempDir, App, Actor) {
         .unwrap();
     (dir, a, sender)
 }
+#[tokio::test]
+async fn every_sqlite_connection_uses_the_bounded_cache() {
+    let (_dir, app, _) = rig().await;
+    let pool = app.db();
+    assert_eq!(pool.options().get_max_lifetime(), None);
+    let mut connections = Vec::new();
+    for _ in 0..pool.options().get_max_connections() {
+        let mut connection = pool.acquire().await.unwrap();
+        let size: i64 = sqlx::query_scalar("PRAGMA cache_size")
+            .fetch_one(&mut *connection)
+            .await
+            .unwrap();
+        assert_eq!(size, -512);
+        connections.push(connection);
+    }
+}
 fn sample(id: &str, t: i64) -> V {
     json!({"schema_version":1,"event_id":id,"kind":"error","severity":"error","environment":"qa","occurred_at":stamp(t),"exception":{"type":"Dummy"},"build_id":"next"})
 }
