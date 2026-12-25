@@ -1,0 +1,297 @@
+{
+  "resolution": "1280x720",
+  "seed": 17,
+  "cap_hz": 60,
+  "warmup_s": 30,
+  "measured_s": 120,
+  "spread": 0.0009079797450670668,
+  "growth": -0.000005815170617262666,
+  "extra": -167936,
+  "driver": "32.0.16.2114",
+  "runs": [
+    {
+      "mode": "control",
+      "run": 0,
+      "adapter": "NVIDIA GeForce RTX 4070",
+      "driver": "9007199255791682",
+      "frames": 7084,
+      "frame_p95_us": 17182.4,
+      "active_p95_us": 2930.4,
+      "peak_bytes": 49004544
+    },
+    {
+      "mode": "instrumented",
+      "run": 0,
+      "adapter": "NVIDIA GeForce RTX 4070",
+      "driver": "9007199255791682",
+      "frames": 7091,
+      "frame_p95_us": 17186.7,
+      "active_p95_us": 3004.8,
+      "peak_bytes": 48689152
+    },
+    {
+      "mode": "control",
+      "run": 1,
+      "adapter": "NVIDIA GeForce RTX 4070",
+      "driver": "9007199255791682",
+      "frames": 7083,
+      "frame_p95_us": 17181,
+      "active_p95_us": 2772.6,
+      "peak_bytes": 49545216
+    },
+    {
+      "mode": "instrumented",
+      "run": 1,
+      "adapter": "NVIDIA GeForce RTX 4070",
+      "driver": "9007199255791682",
+      "frames": 7079,
+      "frame_p95_us": 17195.7,
+      "active_p95_us": 6878.9,
+      "peak_bytes": 48701440
+    },
+    {
+      "mode": "control",
+      "run": 2,
+      "adapter": "NVIDIA GeForce RTX 4070",
+      "driver": "9007199255791682",
+      "frames": 7080,
+      "frame_p95_us": 17196.4,
+      "active_p95_us": 1300.2,
+      "peak_bytes": 49299456
+    },
+    {
+      "mode": "instrumented",
+      "run": 2,
+      "adapter": "NVIDIA GeForce RTX 4070",
+      "driver": "9007199255791682",
+      "frames": 7081,
+      "frame_p95_us": 17196.3,
+      "active_p95_us": 1296.5,
+      "peak_bytes": 48836608
+    },
+    {
+      "mode": "control",
+      "run": 3,
+      "adapter": "NVIDIA GeForce RTX 4070",
+      "driver": "9007199255791682",
+      "frames": 7080,
+      "frame_p95_us": 17196.5,
+      "active_p95_us": 1296.5,
+      "peak_bytes": 49311744
+    },
+    {
+      "mode": "instrumented",
+      "run": 3,
+      "adapter": "NVIDIA GeForce RTX 4070",
+      "driver": "9007199255791682",
+      "frames": 7080,
+      "frame_p95_us": 17196.7,
+      "active_p95_us": 1291,
+      "peak_bytes": 48566272
+    },
+    {
+      "mode": "control",
+      "run": 4,
+      "adapter": "NVIDIA GeForce RTX 4070",
+      "driver": "9007199255791682",
+      "frames": 7080,
+      "frame_p95_us": 17196.6,
+      "active_p95_us": 1296.5,
+      "peak_bytes": 49573888
+    },
+    {
+      "mode": "instrumented",
+      "run": 4,
+      "adapter": "NVIDIA GeForce RTX 4070",
+      "driver": "9007199255791682",
+      "frames": 7079,
+      "frame_p95_us": 17198.4,
+      "active_p95_us": 1293.9,
+      "peak_bytes": 48357376
+    }
+  ],
+  "network": [
+    {
+      "run": 0,
+      "events": 17,
+      "tls_bytes": 12925,
+      "upper_bytes_per_sec": 107.70833333333333
+    },
+    {
+      "run": 1,
+      "events": 17,
+      "tls_bytes": 12925,
+      "upper_bytes_per_sec": 107.70833333333333
+    },
+    {
+      "run": 2,
+      "events": 17,
+      "tls_bytes": 12925,
+      "upper_bytes_per_sec": 107.70833333333333
+    },
+    {
+      "run": 3,
+      "events": 17,
+      "tls_bytes": 12925,
+      "upper_bytes_per_sec": 107.70833333333333
+    },
+    {
+      "run": 4,
+      "events": 17,
+      "tls_bytes": 12925,
+      "upper_bytes_per_sec": 107.70833333333333
+    }
+  ],
+  "excluded": [
+    {
+      "reason": "control spread above 3%",
+      "runs": [
+        {
+          "mode": "control",
+          "run": 0,
+          "adapter": "NVIDIA GeForce RTX 4070",
+          "driver": "9007199255791682",
+          "frames": 6841,
+          "frame_p95_us": 20936.9,
+          "active_p95_us": 9785.4,
+          "peak_bytes": 49537024
+        },
+        {
+          "mode": "instrumented",
+          "run": 0,
+          "adapter": "NVIDIA GeForce RTX 4070",
+          "driver": "9007199255791682",
+          "frames": 7061,
+          "frame_p95_us": 17178.7,
+          "active_p95_us": 10603.8,
+          "peak_bytes": 48812032
+        },
+        {
+          "mode": "control",
+          "run": 1,
+          "adapter": "NVIDIA GeForce RTX 4070",
+          "driver": "9007199255791682",
+          "frames": 7079,
+          "frame_p95_us": 17179.3,
+          "active_p95_us": 6091.9,
+          "peak_bytes": 49311744
+        },
+        {
+          "mode": "instrumented",
+          "run": 1,
+          "adapter": "NVIDIA GeForce RTX 4070",
+          "driver": "9007199255791682",
+          "frames": 7078,
+          "frame_p95_us": 17176.2,
+          "active_p95_us": 11033.2,
+          "peak_bytes": 48779264
+        },
+        {
+          "mode": "control",
+          "run": 2,
+          "adapter": "NVIDIA GeForce RTX 4070",
+          "driver": "9007199255791682",
+          "frames": 6981,
+          "frame_p95_us": 17539.9,
+          "active_p95_us": 9921.6,
+          "peak_bytes": 49713152
+        },
+        {
+          "mode": "instrumented",
+          "run": 2,
+          "adapter": "NVIDIA GeForce RTX 4070",
+          "driver": "9007199255791682",
+          "frames": 7076,
+          "frame_p95_us": 17173.8,
+          "active_p95_us": 12047.4,
+          "peak_bytes": 48656384
+        },
+        {
+          "mode": "control",
+          "run": 3,
+          "adapter": "NVIDIA GeForce RTX 4070",
+          "driver": "9007199255791682",
+          "frames": 7084,
+          "frame_p95_us": 17170.4,
+          "active_p95_us": 11127.3,
+          "peak_bytes": 49328128
+        },
+        {
+          "mode": "instrumented",
+          "run": 3,
+          "adapter": "NVIDIA GeForce RTX 4070",
+          "driver": "9007199255791682",
+          "frames": 7076,
+          "frame_p95_us": 17172.8,
+          "active_p95_us": 10033.6,
+          "peak_bytes": 48336896
+        },
+        {
+          "mode": "control",
+          "run": 4,
+          "adapter": "NVIDIA GeForce RTX 4070",
+          "driver": "9007199255791682",
+          "frames": 7073,
+          "frame_p95_us": 17178.8,
+          "active_p95_us": 10063.4,
+          "peak_bytes": 49098752
+        },
+        {
+          "mode": "instrumented",
+          "run": 4,
+          "adapter": "NVIDIA GeForce RTX 4070",
+          "driver": "9007199255791682",
+          "frames": 7079,
+          "frame_p95_us": 17180.4,
+          "active_p95_us": 3610,
+          "peak_bytes": 48869376
+        }
+      ]
+    },
+    {
+      "reason": "interrupted on third control",
+      "runs": [
+        {
+          "mode": "control",
+          "run": 0,
+          "adapter": "NVIDIA GeForce RTX 4070",
+          "driver": "9007199255791682",
+          "frames": 7072,
+          "frame_p95_us": 17191.1,
+          "active_p95_us": 4245.5,
+          "peak_bytes": 49512448
+        },
+        {
+          "mode": "instrumented",
+          "run": 0,
+          "adapter": "NVIDIA GeForce RTX 4070",
+          "driver": "9007199255791682",
+          "frames": 7082,
+          "frame_p95_us": 17187,
+          "active_p95_us": 1275.8,
+          "peak_bytes": 48381952
+        },
+        {
+          "mode": "control",
+          "run": 1,
+          "adapter": "NVIDIA GeForce RTX 4070",
+          "driver": "9007199255791682",
+          "frames": 7079,
+          "frame_p95_us": 17192.6,
+          "active_p95_us": 1286.2,
+          "peak_bytes": 49512448
+        },
+        {
+          "mode": "instrumented",
+          "run": 1,
+          "adapter": "NVIDIA GeForce RTX 4070",
+          "driver": "9007199255791682",
+          "frames": 7082,
+          "frame_p95_us": 17193.5,
+          "active_p95_us": 1294.2,
+          "peak_bytes": 48476160
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,904 @@
+{
+  "commit": "c3d92af07ed02b2f06eb76701e84b0d7edfce2a2",
+  "ci": 51394008496,
+  "platforms": {
+    "Windows": {
+      "version": "1.0.0-rc.1",
+      "node": "v24.24.0",
+      "release": "10.0.26100",
+      "arch": "x64",
+      "sha256": {
+        "manifest": "6098f603af093ece1f3145358af38866b5ea12711a329a1f56d5385a5f7c75b2",
+        "bootstrap": "95d57dcb48b64d61eb470aa4e6726082a3fe481d98e3323423bf4ad249107136",
+        "trust": "220a367ddfdc1a9cb6e85f6425b7299033b16f6e938d3cd322a5cac4dc2ec0bf"
+      },
+      "archive_sha256": "d1f1cfdc34cedaf348d3f02a34fc19ec7460f30a9c17dc9940d26c62a4ea59e4",
+      "testOnly": true,
+      "stages": [
+        {
+          "name": "ax",
+          "ms": 10362,
+          "exit": 0,
+          "ok": true
+        },
+        {
+          "name": "agent-ops",
+          "ms": 1468,
+          "exit": 0,
+          "ok": true
+        },
+        {
+          "name": "setup",
+          "ms": 2209,
+          "exit": 0,
+          "ok": true
+        },
+        {
+          "name": "backup",
+          "ms": 1309,
+          "exit": 0,
+          "ok": true
+        },
+        {
+          "name": "maintenance",
+          "ms": 2865,
+          "exit": 0,
+          "ok": true
+        },
+        {
+          "name": "failures",
+          "ms": 3117,
+          "exit": 0,
+          "ok": true
+        }
+      ],
+      "standalone": [
+        {
+          "run": 1,
+          "started": "2026-12-23T17:31:28.363Z",
+          "calls": 79,
+          "repeats": 8,
+          "approvals": 6,
+          "manualSteps": 0,
+          "firstRefusal": {
+            "label": "unavailable parent",
+            "actual": "deployment_io"
+          },
+          "status": "passed",
+          "cleanup": true,
+          "ms": 7188,
+          "actor": "agent",
+          "api": 1,
+          "deployRepeatChanged": false,
+          "repeatedReceipt": true,
+          "contextMatches": true,
+          "counts": {
+            "events": 1,
+            "issues": 1,
+            "jobs": 0
+          },
+          "restoredContextMatches": true,
+          "originalCredentialsUnchanged": true
+        },
+        {
+          "run": 2,
+          "started": "2026-12-23T17:31:35.551Z",
+          "calls": 79,
+          "repeats": 8,
+          "approvals": 6,
+          "manualSteps": 0,
+          "firstRefusal": {
+            "label": "unavailable parent",
+            "actual": "deployment_io"
+          },
+          "status": "passed",
+          "cleanup": true,
+          "ms": 5092,
+          "actor": "agent",
+          "api": 1,
+          "deployRepeatChanged": false,
+          "repeatedReceipt": true,
+          "contextMatches": true,
+          "counts": {
+            "events": 1,
+            "issues": 1,
+            "jobs": 0
+          },
+          "restoredContextMatches": true,
+          "originalCredentialsUnchanged": true
+        }
+      ],
+      "nested": [
+        {
+          "run": 1,
+          "started": "2026-12-23T17:31:40.780Z",
+          "calls": 79,
+          "repeats": 8,
+          "approvals": 6,
+          "manualSteps": 0,
+          "firstRefusal": {
+            "label": "unavailable parent",
+            "actual": "deployment_io"
+          },
+          "status": "passed",
+          "cleanup": true,
+          "ms": 5174,
+          "actor": "agent",
+          "api": 1,
+          "deployRepeatChanged": false,
+          "repeatedReceipt": true,
+          "contextMatches": true,
+          "counts": {
+            "events": 1,
+            "issues": 1,
+            "jobs": 0
+          },
+          "restoredContextMatches": true,
+          "originalCredentialsUnchanged": true
+        },
+        {
+          "run": 2,
+          "started": "2026-12-23T17:31:45.954Z",
+          "calls": 79,
+          "repeats": 8,
+          "approvals": 6,
+          "manualSteps": 0,
+          "firstRefusal": {
+            "label": "unavailable parent",
+            "actual": "deployment_io"
+          },
+          "status": "passed",
+          "cleanup": true,
+          "ms": 5105,
+          "actor": "agent",
+          "api": 1,
+          "deployRepeatChanged": false,
+          "repeatedReceipt": true,
+          "contextMatches": true,
+          "counts": {
+            "events": 1,
+            "issues": 1,
+            "jobs": 0
+          },
+          "restoredContextMatches": true,
+          "originalCredentialsUnchanged": true
+        }
+      ],
+      "smoke": {
+        "mode": "smoke",
+        "rate": 20,
+        "seconds": 8,
+        "cpu": "AMD EPYC 9V74 80-Core Processor                ",
+        "cores": 4,
+        "ram": 17174360064,
+        "os": "10.0.26100",
+        "node": "v24.24.0",
+        "version": "shnir 1.0.0-rc.1",
+        "samples": [
+          {
+            "s": 0,
+            "rss": 15998976,
+            "db": 282624,
+            "wal": 688072,
+            "queue": 0,
+            "accepted": 4
+          },
+          {
+            "s": 8,
+            "rss": 16781312,
+            "db": 929792,
+            "wal": 4161232,
+            "queue": 0,
+            "accepted": 160
+          }
+        ],
+        "refusals": {},
+        "runners": 4,
+        "arrivalSeconds": 7.9542318,
+        "balance": {
+          "events": 160,
+          "receipts": 160,
+          "grouped": 160,
+          "counted": 160,
+          "jobs": 0
+        },
+        "accepted": 160,
+        "cards": 160,
+        "p95ReceiptMs": 17.987400000000434,
+        "p95CardMs": 269.3917000000001,
+        "drainMs": 476.96819999999934,
+        "peakRSS": 16781312,
+        "afterRestart": {
+          "events": 160,
+          "receipts": 160,
+          "grouped": 160,
+          "counted": 160,
+          "jobs": 0
+        }
+      }
+    },
+    "Linux": {
+      "version": "1.0.0-rc.1",
+      "node": "v24.24.0",
+      "release": "7.0.0-1024-azure",
+      "arch": "x64",
+      "sha256": {
+        "manifest": "73d41c631bbe0a66b042a07b83e5a3d4ae5f25a0722d53111a811571f263229d",
+        "bootstrap": "32d28415f7fd7c34d38c5cce61ac61beef86972c5d435b9b83fac6c5127a59ca",
+        "trust": "59d91a04ceaf80ac2e895f4276048da50eeb4e21a8149d2e3c0c04a5afabc77e"
+      },
+      "archive_sha256": "45296df0c724e9ea5d4b633d027371d51acb111a37d2a3210e24f39c17677554",
+      "testOnly": true,
+      "stages": [
+        {
+          "name": "ax",
+          "ms": 3126,
+          "exit": 0,
+          "ok": true
+        },
+        {
+          "name": "agent-ops",
+          "ms": 289,
+          "exit": 0,
+          "ok": true
+        },
+        {
+          "name": "setup",
+          "ms": 1879,
+          "exit": 0,
+          "ok": true
+        },
+        {
+          "name": "backup",
+          "ms": 359,
+          "exit": 0,
+          "ok": true
+        },
+        {
+          "name": "maintenance",
+          "ms": 268,
+          "exit": 0,
+          "ok": true
+        },
+        {
+          "name": "failures",
+          "ms": 795,
+          "exit": 0,
+          "ok": true
+        }
+      ],
+      "standalone": [
+        {
+          "run": 1,
+          "started": "2026-12-23T17:28:04.777Z",
+          "calls": 80,
+          "repeats": 9,
+          "approvals": 6,
+          "manualSteps": 0,
+          "firstRefusal": {
+            "label": "unavailable parent",
+            "actual": "deployment_io"
+          },
+          "status": "passed",
+          "cleanup": true,
+          "ms": 1567,
+          "actor": "agent",
+          "api": 1,
+          "deployRepeatChanged": false,
+          "repeatedReceipt": true,
+          "contextMatches": true,
+          "counts": {
+            "events": 1,
+            "issues": 1,
+            "jobs": 0
+          },
+          "restoredContextMatches": true,
+          "originalCredentialsUnchanged": true
+        },
+        {
+          "run": 2,
+          "started": "2026-12-23T17:28:06.344Z",
+          "calls": 80,
+          "repeats": 9,
+          "approvals": 6,
+          "manualSteps": 0,
+          "firstRefusal": {
+            "label": "unavailable parent",
+            "actual": "deployment_io"
+          },
+          "status": "passed",
+          "cleanup": true,
+          "ms": 1534,
+          "actor": "agent",
+          "api": 1,
+          "deployRepeatChanged": false,
+          "repeatedReceipt": true,
+          "contextMatches": true,
+          "counts": {
+            "events": 1,
+            "issues": 1,
+            "jobs": 0
+          },
+          "restoredContextMatches": true,
+          "originalCredentialsUnchanged": true
+        }
+      ],
+      "nested": [
+        {
+          "run": 1,
+          "started": "2026-12-23T17:28:07.967Z",
+          "calls": 79,
+          "repeats": 8,
+          "approvals": 6,
+          "manualSteps": 0,
+          "firstRefusal": {
+            "label": "unavailable parent",
+            "actual": "deployment_io"
+          },
+          "status": "passed",
+          "cleanup": true,
+          "ms": 1418,
+          "actor": "agent",
+          "api": 1,
+          "deployRepeatChanged": false,
+          "repeatedReceipt": true,
+          "contextMatches": true,
+          "counts": {
+            "events": 1,
+            "issues": 1,
+            "jobs": 0
+          },
+          "restoredContextMatches": true,
+          "originalCredentialsUnchanged": true
+        },
+        {
+          "run": 2,
+          "started": "2026-12-23T17:28:09.385Z",
+          "calls": 80,
+          "repeats": 9,
+          "approvals": 6,
+          "manualSteps": 0,
+          "firstRefusal": {
+            "label": "unavailable parent",
+            "actual": "deployment_io"
+          },
+          "status": "passed",
+          "cleanup": true,
+          "ms": 1649,
+          "actor": "agent",
+          "api": 1,
+          "deployRepeatChanged": false,
+          "repeatedReceipt": true,
+          "contextMatches": true,
+          "counts": {
+            "events": 1,
+            "issues": 1,
+            "jobs": 0
+          },
+          "restoredContextMatches": true,
+          "originalCredentialsUnchanged": true
+        }
+      ],
+      "smoke": {
+        "mode": "smoke",
+        "rate": 20,
+        "seconds": 8,
+        "cpu": "AMD EPYC 9V45 96-Core Processor",
+        "cores": 4,
+        "ram": 16759398400,
+        "os": "7.0.0-1024-azure",
+        "node": "v24.24.0",
+        "version": "shnir 1.0.0-rc.1",
+        "samples": [
+          {
+            "s": 0,
+            "rss": 18907136,
+            "db": 282624,
+            "wal": 515032,
+            "queue": 1,
+            "accepted": 4
+          },
+          {
+            "s": 8,
+            "rss": 20234240,
+            "db": 933888,
+            "wal": 4152992,
+            "queue": 0,
+            "accepted": 160
+          }
+        ],
+        "refusals": {},
+        "runners": 4,
+        "arrivalSeconds": 7.950571114000001,
+        "balance": {
+          "events": 160,
+          "receipts": 160,
+          "grouped": 160,
+          "counted": 160,
+          "jobs": 0
+        },
+        "accepted": 160,
+        "cards": 160,
+        "p95ReceiptMs": 1.7204869999999914,
+        "p95CardMs": 250.92193899999984,
+        "drainMs": 52.23498899999959,
+        "peakRSS": 20234240,
+        "afterRestart": {
+          "events": 160,
+          "receipts": 160,
+          "grouped": 160,
+          "counted": 160,
+          "jobs": 0
+        }
+      }
+    }
+  },
+  "expectedRefusalsInEveryRun": {
+    "unavailable parent": "deployment_io",
+    "partial directory": "incomplete_installation",
+    "preflight": "not_initialized",
+    "invalid setup approval": "stale_plan",
+    "no previous version": "rollback_unavailable",
+    "occupied port": "listen_unavailable",
+    "ops / foreign project": "not_found",
+    "ops / read denied": "permission_denied",
+    "ops / issue denied": "permission_denied",
+    "ops / foreign owner": "permission_denied",
+    "bot / maintenance denied": "permission_denied",
+    "ops MCP tools/list": -32001,
+    "ops MCP list_issues": "permission_denied",
+    "bot MCP list_issues": "not_found",
+    "absent SDK queue": "queue_missing",
+    "ingest / conflicting event id": "idempotency_conflict",
+    "bot / old token": "unauthenticated",
+    "bot MCP get_context": "unauthenticated",
+    "next / revoked key": "unauthenticated",
+    "next MCP get_context": "unauthenticated",
+    "storage unavailable": "backup_failed",
+    "refuse duplicate backup": "destination_exists",
+    "corrupt backup": "invalid_backup",
+    "corrupt restore": "invalid_backup",
+    "wrong approval": "approval_mismatch",
+    "refuse duplicate restore": "destination_exists",
+    "foreign CA": "unavailable",
+    "agent / service offline": "unavailable",
+    "old admin excluded": "unauthenticated",
+    "old agent excluded": "unauthenticated"
+  },
+  "final": {
+    "commit": "cdb3ba18bc77a2ae24522a9b2268b4616ff817ed",
+    "ci": 51664383409,
+    "platforms": {
+      "Windows": {
+        "version": "1.0.0-rc.1",
+        "node": "v24.24.0",
+        "release": "10.0.26100",
+        "arch": "x64",
+        "sha256": {
+          "manifest": "362ea4f3f12103e564e064744acfd99c345b19e1d747602891aaf88230164499",
+          "bootstrap": "37ab6db39594d607590df4a95c11728cec165beab4dc8be28de1adb76492f602",
+          "trust": "b9a23f6a3cdbd8bd8aeb21930df942f9846a07b408f00646a8f1187995c8dbb6"
+        },
+        "archive_sha256": "d39b3814e5c706ce9f920477e324ca792412e9888b4f0acdd83da22ac24fc4ef",
+        "testOnly": true,
+        "stages": [
+          {
+            "name": "ax",
+            "ms": 10104,
+            "exit": 0,
+            "ok": true
+          },
+          {
+            "name": "agent-ops",
+            "ms": 1654,
+            "exit": 0,
+            "ok": true
+          },
+          {
+            "name": "setup",
+            "ms": 2179,
+            "exit": 0,
+            "ok": true
+          },
+          {
+            "name": "backup",
+            "ms": 1246,
+            "exit": 0,
+            "ok": true
+          },
+          {
+            "name": "maintenance",
+            "ms": 2811,
+            "exit": 0,
+            "ok": true
+          },
+          {
+            "name": "failures",
+            "ms": 3176,
+            "exit": 0,
+            "ok": true
+          }
+        ],
+        "standalone": [
+          {
+            "run": 1,
+            "started": "2026-12-24T20:53:43.178Z",
+            "calls": 79,
+            "repeats": 8,
+            "approvals": 6,
+            "manualSteps": 0,
+            "firstRefusal": {
+              "label": "unavailable parent",
+              "actual": "deployment_io"
+            },
+            "status": "passed",
+            "cleanup": true,
+            "ms": 7446,
+            "actor": "agent",
+            "api": 1,
+            "deployRepeatChanged": false,
+            "repeatedReceipt": true,
+            "contextMatches": true,
+            "counts": {
+              "events": 1,
+              "issues": 1,
+              "jobs": 0
+            },
+            "restoredContextMatches": true,
+            "originalCredentialsUnchanged": true
+          },
+          {
+            "run": 2,
+            "started": "2026-12-24T20:53:50.624Z",
+            "calls": 79,
+            "repeats": 8,
+            "approvals": 6,
+            "manualSteps": 0,
+            "firstRefusal": {
+              "label": "unavailable parent",
+              "actual": "deployment_io"
+            },
+            "status": "passed",
+            "cleanup": true,
+            "ms": 5044,
+            "actor": "agent",
+            "api": 1,
+            "deployRepeatChanged": false,
+            "repeatedReceipt": true,
+            "contextMatches": true,
+            "counts": {
+              "events": 1,
+              "issues": 1,
+              "jobs": 0
+            },
+            "restoredContextMatches": true,
+            "originalCredentialsUnchanged": true
+          }
+        ],
+        "nested": [
+          {
+            "run": 1,
+            "started": "2026-12-24T20:53:55.800Z",
+            "calls": 79,
+            "repeats": 8,
+            "approvals": 6,
+            "manualSteps": 0,
+            "firstRefusal": {
+              "label": "unavailable parent",
+              "actual": "deployment_io"
+            },
+            "status": "passed",
+            "cleanup": true,
+            "ms": 5026,
+            "actor": "agent",
+            "api": 1,
+            "deployRepeatChanged": false,
+            "repeatedReceipt": true,
+            "contextMatches": true,
+            "counts": {
+              "events": 1,
+              "issues": 1,
+              "jobs": 0
+            },
+            "restoredContextMatches": true,
+            "originalCredentialsUnchanged": true
+          },
+          {
+            "run": 2,
+            "started": "2026-12-24T20:54:00.826Z",
+            "calls": 79,
+            "repeats": 8,
+            "approvals": 6,
+            "manualSteps": 0,
+            "firstRefusal": {
+              "label": "unavailable parent",
+              "actual": "deployment_io"
+            },
+            "status": "passed",
+            "cleanup": true,
+            "ms": 4996,
+            "actor": "agent",
+            "api": 1,
+            "deployRepeatChanged": false,
+            "repeatedReceipt": true,
+            "contextMatches": true,
+            "counts": {
+              "events": 1,
+              "issues": 1,
+              "jobs": 0
+            },
+            "restoredContextMatches": true,
+            "originalCredentialsUnchanged": true
+          }
+        ],
+        "smoke": {
+          "mode": "smoke",
+          "rate": 20,
+          "seconds": 8,
+          "cpu": "AMD EPYC 9V74 80-Core Processor                ",
+          "cores": 4,
+          "ram": 17174360064,
+          "os": "10.0.26100",
+          "node": "v24.24.0",
+          "version": "shnir 1.0.0-rc.1",
+          "samples": [
+            {
+              "s": 0,
+              "rss": 15822848,
+              "db": 282624,
+              "wal": 568592,
+              "queue": 0,
+              "accepted": 4
+            },
+            {
+              "s": 8,
+              "rss": 16748544,
+              "db": 929792,
+              "wal": 4152992,
+              "queue": 0,
+              "accepted": 160
+            }
+          ],
+          "refusals": {},
+          "runners": 4,
+          "arrivalSeconds": 7.9670198,
+          "balance": {
+            "events": 160,
+            "receipts": 160,
+            "grouped": 160,
+            "counted": 160,
+            "jobs": 0
+          },
+          "accepted": 160,
+          "cards": 160,
+          "p95ReceiptMs": 11.137100000000032,
+          "p95CardMs": 272.2327,
+          "drainMs": 498.8159999999989,
+          "peakRSS": 16748544,
+          "afterRestart": {
+            "events": 160,
+            "receipts": 160,
+            "grouped": 160,
+            "counted": 160,
+            "jobs": 0
+          }
+        }
+      },
+      "Linux": {
+        "version": "1.0.0-rc.1",
+        "node": "v24.24.0",
+        "release": "7.0.0-1024-azure",
+        "arch": "x64",
+        "sha256": {
+          "manifest": "979dacf1db3897fb659224f06a970aa5ce4b60366d15838726533981ecbaea35",
+          "bootstrap": "e461f03969bf30f42bca825702aa15b9108f2abd83958bcf675218922682aef9",
+          "trust": "5e592fb0ff9977b18c770c57bb63d5d0dacdd6e42ff1f7912e6913e761581c42"
+        },
+        "archive_sha256": "454774789129b0b0f3a3920584c3c7579b803a61926a16bf1e253513671ef5ee",
+        "testOnly": true,
+        "stages": [
+          {
+            "name": "ax",
+            "ms": 3936,
+            "exit": 0,
+            "ok": true
+          },
+          {
+            "name": "agent-ops",
+            "ms": 382,
+            "exit": 0,
+            "ok": true
+          },
+          {
+            "name": "setup",
+            "ms": 1432,
+            "exit": 0,
+            "ok": true
+          },
+          {
+            "name": "backup",
+            "ms": 441,
+            "exit": 0,
+            "ok": true
+          },
+          {
+            "name": "maintenance",
+            "ms": 385,
+            "exit": 0,
+            "ok": true
+          },
+          {
+            "name": "failures",
+            "ms": 825,
+            "exit": 0,
+            "ok": true
+          }
+        ],
+        "standalone": [
+          {
+            "run": 1,
+            "started": "2026-12-24T20:51:34.162Z",
+            "calls": 80,
+            "repeats": 9,
+            "approvals": 6,
+            "manualSteps": 0,
+            "firstRefusal": {
+              "label": "unavailable parent",
+              "actual": "deployment_io"
+            },
+            "status": "passed",
+            "cleanup": true,
+            "ms": 2178,
+            "actor": "agent",
+            "api": 1,
+            "deployRepeatChanged": false,
+            "repeatedReceipt": true,
+            "contextMatches": true,
+            "counts": {
+              "events": 1,
+              "issues": 1,
+              "jobs": 0
+            },
+            "restoredContextMatches": true,
+            "originalCredentialsUnchanged": true
+          },
+          {
+            "run": 2,
+            "started": "2026-12-24T20:51:36.340Z",
+            "calls": 80,
+            "repeats": 9,
+            "approvals": 6,
+            "manualSteps": 0,
+            "firstRefusal": {
+              "label": "unavailable parent",
+              "actual": "deployment_io"
+            },
+            "status": "passed",
+            "cleanup": true,
+            "ms": 1817,
+            "actor": "agent",
+            "api": 1,
+            "deployRepeatChanged": false,
+            "repeatedReceipt": true,
+            "contextMatches": true,
+            "counts": {
+              "events": 1,
+              "issues": 1,
+              "jobs": 0
+            },
+            "restoredContextMatches": true,
+            "originalCredentialsUnchanged": true
+          }
+        ],
+        "nested": [
+          {
+            "run": 1,
+            "started": "2026-12-24T20:51:38.278Z",
+            "calls": 80,
+            "repeats": 9,
+            "approvals": 6,
+            "manualSteps": 0,
+            "firstRefusal": {
+              "label": "unavailable parent",
+              "actual": "deployment_io"
+            },
+            "status": "passed",
+            "cleanup": true,
+            "ms": 2070,
+            "actor": "agent",
+            "api": 1,
+            "deployRepeatChanged": false,
+            "repeatedReceipt": true,
+            "contextMatches": true,
+            "counts": {
+              "events": 1,
+              "issues": 1,
+              "jobs": 0
+            },
+            "restoredContextMatches": true,
+            "originalCredentialsUnchanged": true
+          },
+          {
+            "run": 2,
+            "started": "2026-12-24T20:51:40.348Z",
+            "calls": 79,
+            "repeats": 8,
+            "approvals": 6,
+            "manualSteps": 0,
+            "firstRefusal": {
+              "label": "unavailable parent",
+              "actual": "deployment_io"
+            },
+            "status": "passed",
+            "cleanup": true,
+            "ms": 1778,
+            "actor": "agent",
+            "api": 1,
+            "deployRepeatChanged": false,
+            "repeatedReceipt": true,
+            "contextMatches": true,
+            "counts": {
+              "events": 1,
+              "issues": 1,
+              "jobs": 0
+            },
+            "restoredContextMatches": true,
+            "originalCredentialsUnchanged": true
+          }
+        ],
+        "smoke": {
+          "mode": "smoke",
+          "rate": 20,
+          "seconds": 8,
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "cores": 4,
+          "ram": 16759398400,
+          "os": "7.0.0-1024-azure",
+          "node": "v24.24.0",
+          "version": "shnir 1.0.0-rc.1",
+          "samples": [
+            {
+              "s": 0,
+              "rss": 18735104,
+              "db": 282624,
+              "wal": 568592,
+              "queue": 0,
+              "accepted": 4
+            },
+            {
+              "s": 8,
+              "rss": 20127744,
+              "db": 929792,
+              "wal": 4152992,
+              "queue": 0,
+              "accepted": 160
+            }
+          ],
+          "refusals": {},
+          "runners": 4,
+          "arrivalSeconds": 7.952106927000001,
+          "balance": {
+            "events": 160,
+            "receipts": 160,
+            "grouped": 160,
+            "counted": 160,
+            "jobs": 0
+          },
+          "accepted": 160,
+          "cards": 160,
+          "p95ReceiptMs": 3.86232100000052,
+          "p95CardMs": 252.39442100000088,
+          "drainMs": 254.01657299999897,
+          "peakRSS": 20127744,
+          "afterRestart": {
+            "events": 160,
+            "receipts": 160,
+            "grouped": 160,
+            "counted": 160,
+            "jobs": 0
+          }
+        }
+      }
+    }
+  }
+}
