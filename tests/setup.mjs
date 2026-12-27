@@ -29,7 +29,7 @@ const apply=(...args)=>{
 }
 try{
   trust(pub,key)
-  pack(previous,legacy,key)
+  pack(previous,legacy,key,{schema:4})
   pack(current,bin,key)
   pack(bad,bin,key,{schema:999})
   const signature=readFileSync(join(current,'manifest.sig'))

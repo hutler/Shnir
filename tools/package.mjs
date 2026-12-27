@@ -40,7 +40,7 @@ function inventory(payload){
   }
   writeFileSync(join(payload,'components.json'),JSON.stringify(list,null,2))
 }
-export function pack(dir,bin,key,{full=false,schema=4,testOnly=true}={}){
+export function pack(dir,bin,key,{full=false,schema=5,testOnly=true}={}){
   const payload=join(dir,'payload'),name='shnir'+ext
   mkdirSync(dir);mkdirSync(payload)
   const version=execFileSync(bin,['--version'],{windowsHide:true,encoding:'utf8'}).trim().split(' ')[1]

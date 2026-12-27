@@ -111,7 +111,7 @@ async fn inventory(root: &Path) -> Result<V> {
         .fetch_one(&mut db)
         .await?;
     ensure!(
-        version == 4,
+        matches!(version, 4 | 5),
         Failure("unsupported_version", "use_compatible_binary")
     );
     let checks: Vec<String> = sqlx::query_scalar("PRAGMA integrity_check")
@@ -203,7 +203,7 @@ pub async fn create(source: &Path, dest: &Path) -> Result<V> {
         .fetch_one(&mut db)
         .await?;
     ensure!(
-        version == 4,
+        matches!(version, 4 | 5),
         Failure("unsupported_version", "use_compatible_binary")
     );
     ensure!(
@@ -216,6 +216,13 @@ pub async fn create(source: &Path, dest: &Path) -> Result<V> {
         .await?;
     db.close().await?;
     let mut snapshot = connect(root, false, false).await?;
+    if version == 5 {
+        sqlx::raw_sql(
+            "PRAGMA secure_delete=ON; DELETE FROM psina_retired; DELETE FROM psina_links;",
+        )
+        .execute(&mut snapshot)
+        .await?;
+    }
     sqlx::raw_sql(
         "PRAGMA journal_mode=DELETE; PRAGMA secure_delete=ON;
         DELETE FROM sessions; DELETE FROM mcp_sessions; DELETE FROM keys;

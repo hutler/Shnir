@@ -15,6 +15,7 @@ pub mod ingest;
 mod investigation;
 mod maintenance;
 mod potask;
+pub mod psina;
 pub mod read;
 mod releases;
 mod storage;
@@ -78,6 +79,22 @@ impl App {
             .ok_or(UNAUTH)?;
         let exp: i64 = r.get("expires");
         if r.get::<bool, _>("revoked") || exp != 0 && exp <= now() {
+            return Err(UNAUTH);
+        }
+        if !matches!(r.get::<&str, _>("role"), "admin" | "ingest" | "publisher")
+            && scalar::<_, bool>(
+                "SELECT EXISTS(SELECT 1 FROM psina_retired WHERE digest=?) OR EXISTS(
+                 SELECT 1 FROM psina_links WHERE project=? AND
+                 (mode='managed' OR (mode='pilot' AND (actor=? OR (?='agent' AND actor=?)))))",
+            )
+            .bind(r.get::<&str, _>("digest"))
+            .bind(r.get::<&str, _>("project"))
+            .bind(r.get::<&str, _>("actor"))
+            .bind(r.get::<&str, _>("role"))
+            .bind(r.get::<&str, _>("owner"))
+            .fetch_one(self.db())
+            .await?
+        {
             return Err(UNAUTH);
         }
         Ok(Actor {

@@ -1,0 +1,68 @@
+name: PSina integration
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  integration:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+      PSINA_MAINTENANCE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: target/psina
+          repository: hutler/PSina
+          ref: c49e7d6c680916de46d249f4129b60a12a844cbe
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: target/legacy
+          ref: cdb3ba18bc77a2ae24522a9b2268b4616ff817ed
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build pinned issuer and separate schema 4 and 5 processes
+        run: |
+          npm --prefix target/psina ci --ignore-scripts --no-audit --no-fund
+          cargo build --locked --manifest-path target/psina/Cargo.toml --example lab-cert --bin psina
+          npm --prefix web ci
+          npm --prefix web run build
+          cargo build --locked -p shnir
+          for pair in target/legacy:legacy .:managed; do
+            root=${pair%:*}
+            mkdir -p "$root/crates/shnir-ops/examples"
+            cat target/psina/adapters/shnir/{driver.rs,"${pair#*:}.inc"} > "$root/crates/shnir-ops/examples/shnir_lab.rs"
+            cargo build --manifest-path "$root/Cargo.toml" --locked -p shnir-ops --example shnir_lab
+          done
+      - name: A13 on integrated Shnir sources and A15 recovery
+        working-directory: target/psina
+        env:
+          SHNIR_OLD: ../legacy
+          SHNIR_NEW: ../..
+        run: |
+          node scripts/test-shnir.mjs
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import {readFileSync} from 'node:fs'
+          import {join} from 'node:path'
+          const read=f=>JSON.parse(readFileSync(join(process.env.RUNNER_TEMP,f)))
+          const r=read('shnir.json'),m=read('maintenance-shnir.json')
+          assert.equal(r.commit,process.env.GITHUB_SHA)
+          assert.ok(r.A13.passed && r.T131.history===r.T133.after && r.T133.ingest && r.T133.publish)
+          assert.deepEqual(r.T132.checks.map(x=>x.raw&&x.direct&&x.cli),[false,false,false,true])
+          assert.ok(m.newApproval && m.oldPeerDenied)
+          JS

@@ -83,7 +83,7 @@ impl Store {
         let version: i64 = sqlx::query_scalar("PRAGMA user_version")
             .fetch_one(&db)
             .await?;
-        ensure!(version <= 4, "newer database schema");
+        ensure!(version <= 5, "newer database schema");
         if version == 0 {
             let mut tx = db.begin().await?;
             sqlx::raw_sql(include_str!("schema.sql"))
@@ -112,6 +112,17 @@ impl Store {
                 .await?;
             tx.commit().await?;
         }
+        if version < 5 {
+            let mut tx = db.begin().await?;
+            sqlx::raw_sql(include_str!("psina.sql"))
+                .execute(&mut *tx)
+                .await?;
+            tx.commit().await?;
+        }
+        // A version marker alone is not evidence that the identity migration ran.
+        sqlx::query("SELECT l.actor,l.mode,r.digest,s.source FROM psina_links l,psina_retired r,sessions s LIMIT 0")
+            .execute(&db)
+            .await?;
         // Keep the quota check off multi-kilobyte event payload pages.
         sqlx::query(
             "CREATE INDEX IF NOT EXISTS active_events ON events(project) WHERE payload IS NOT NULL",

@@ -4,6 +4,7 @@ mod bridge;
 mod deploy;
 mod doctor;
 mod http;
+mod psina;
 mod setup;
 mod smelter;
 mod unreal;
@@ -74,6 +75,9 @@ enum Command {
         project: String,
     },
     Serve {
+        /// Only for a trusted PSina supervisor with private inherited pipes.
+        #[arg(long)]
+        psina_stdio: bool,
         #[arg(long, default_value = "127.0.0.1:7444")]
         listen: SocketAddr,
         #[arg(long, default_value_t = 1_000_000)]
@@ -404,7 +408,15 @@ async fn serve(
     quota_mib: i64,
     ue_project: Vec<String>,
     mcp_origin: Vec<String>,
+    psina_stdio: bool,
 ) -> Result<()> {
+    if psina_stdio {
+        use std::io::IsTerminal;
+        ensure!(
+            !std::io::stdin().is_terminal() && !std::io::stdout().is_terminal(),
+            "private pipes required"
+        );
+    }
     ensure!(
         ue_project.iter().all(|p| shnir_protocol::id(p)),
         "invalid Unreal project"
@@ -471,11 +483,24 @@ async fn serve(
         }
     });
     eprintln!("Shnir HTTPS {listen}");
+    let adapter = if psina_stdio {
+        let control = handle.clone();
+        let backend = app.clone();
+        Some(tokio::spawn(async move {
+            let _ = psina::run(&backend).await;
+            control.graceful_shutdown(Some(Duration::from_secs(3)));
+        }))
+    } else {
+        None
+    };
     let r = axum_server::bind_rustls(listen, tls)
         .handle(handle)
         .serve(router.into_make_service())
         .await;
     jobs.abort();
+    if let Some(task) = adapter {
+        task.abort();
+    }
     app.db().close().await;
     r?;
     Ok(())
@@ -622,7 +647,7 @@ async fn run(c: Cli) -> Result<Option<V>> {
                 "integrity"
             );
             store.db.close().await;
-            return Ok(Some(json!({"ok":true,"schema":4})));
+            return Ok(Some(json!({"ok":true,"schema":5})));
         }
         Backup { directory } => {
             return Ok(Some(backup::report(
@@ -690,13 +715,23 @@ async fn run(c: Cli) -> Result<Option<V>> {
         }
         Init => return Ok(Some(init(root).await?)),
         Serve {
+            psina_stdio,
             listen,
             max_events,
             quota_mib,
             ue_project,
             mcp_origin,
         } => {
-            serve(root, listen, max_events, quota_mib, ue_project, mcp_origin).await?;
+            serve(
+                root,
+                listen,
+                max_events,
+                quota_mib,
+                ue_project,
+                mcp_origin,
+                psina_stdio,
+            )
+            .await?;
             return Ok(None);
         }
         _ => {}

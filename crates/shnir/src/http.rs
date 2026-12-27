@@ -140,7 +140,7 @@ async fn dispatch(s: &Server, r: Request) -> Result<Response> {
         }
         let sid = uid();
         let csrf = uid();
-        q("INSERT INTO sessions VALUES(?,?,?,?)")
+        q("INSERT INTO sessions(digest,key_hash,csrf,expires) VALUES(?,?,?,?)")
             .bind(hash(&sid))
             .bind(hash(token))
             .bind(&csrf)
