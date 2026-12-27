@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       h0q:
-        description: Run only the isolated PSina migration 38 compatibility tests
+        description: Run the isolated Shnir human card test with PSina migration 046
         type: boolean
         default: false
 permissions:
@@ -34,7 +34,7 @@ jobs:
         with:
           path: target/psina
           repository: hutler/PSina
-          ref: 6cb60438f683eef7b24729b42b917aa33d19a037
+          ref: d4c8b6096e3a15ff32430335ae302ee05a1e6a3a
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
@@ -60,18 +60,14 @@ jobs:
           SHNIR_NEW: ../..
           SHNIR_OLD: ../legacy
         run: |
-          test "$(git rev-parse HEAD)" = 6cb60438f683eef7b24729b42b917aa33d19a037
+          test "$(git rev-parse HEAD)" = d4c8b6096e3a15ff32430335ae302ee05a1e6a3a
           git -C ../.. rev-parse HEAD
           sha256sum target/debug/psina${{ runner.os == 'Windows' && '.exe' || '' }} ../debug/shnir${{ runner.os == 'Windows' && '.exe' || '' }}
-          node ../../tests/psina-h0q.mjs --preflight
-          node ../../tests/psina-h0q.mjs --disposable-test | tee ../grant.json
-          node ../../tests/psina-h0q.mjs --client-test | tee ../cache.json
+          node ../../tests/psina-zmj.mjs | tee ../detail.json
       - uses: actions/upload-artifact@v4
         with:
-          name: h0q-${{ runner.os }}
-          path: |
-            target/grant.json
-            target/cache.json
+          name: detail-${{ runner.os }}
+          path: target/detail.json
           if-no-files-found: error
           retention-days: 14
   integration:

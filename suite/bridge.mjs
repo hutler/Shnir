@@ -11,20 +11,21 @@ async function safe(fn) {
   catch { throw denied(); }
 }
 
-export function scopes(project) {
+export function scopes(project,details=false) {
   return [
     {object_type:'summary',object_id:project,operation:'summary.read'},
     {object_type:'project',object_id:project,operation:'operator'},
     {object_type:'project',object_id:project,operation:'raw.read'},
+    ...(details?[{object_type:'project',object_id:project,operation:'detail.read'}]:[]),
   ];
 }
 
-const inputs=new Map([['summary',[]],['search',['q']],['export',[]],
+const inputs=new Map([['summary',[]],['detail',['issue']],['search',['q']],['export',[]],
   ['dump',['event','file']],['attachment',['event','file']],['file',['event','file']]]);
 const pin=r=>JSON.stringify([r.request_id,r.version,r.object_type,r.object_id,r.operation]);
 
-export function bridge({installation,project,call}) {
-  const [summary,operator,raw]=scopes(project);
+export function bridge({installation,project,call,details=false,projectId,clientId}) {
+  const [summary,operator,raw,detail]=scopes(project,details);
   const scope={installation,project};
   let binding,proof,epoch=0;
   async function identify(key) {
@@ -59,33 +60,49 @@ export function bridge({installation,project,call}) {
   function context(site) {
     requireAccess(binding && site.installation===installation && site.local_project===project &&
       site.local_id===binding.actor && site.subject===binding.subject);
+    requireAccess((!clientId||clientId===site.clientId)&&(!projectId||projectId===site.project));
     return binding;
   }
-  async function login(site,{claims,accessToken}) {
+  async function login(site,credentials) {
+    const {claims,accessToken}=credentials;
     const ref=context(site),client=site.client,version=epoch;
-    requireAccess(claims.sub===ref.subject && claims.azp===site.clientId &&
-      (await site.rp.userinfo(accessToken)).sub===ref.subject);
+    const pinnedProject=site.project,pinnedClient=site.clientId,issuer=site.issuer,rp=site.rp;
+    const human=v=>v.kind===undefined||v.kind==='human';
+    requireAccess(human(credentials)&&human(claims)&&claims.sub===ref.subject&&claims.azp===pinnedClient);
+    if(details)requireAccess(claims.iss===issuer&&issuer&&pinnedClient&&
+      (claims.aud===pinnedClient||same(claims.aud,[pinnedClient]))&&
+      Number.isSafeInteger(claims.exp)&&claims.exp*1000>Date.now());
+    const info=await rp.userinfo(accessToken);
+    requireAccess(human(info)&&info.sub===ref.subject);
     const grants=()=>{
+      requireAccess(context(site)===ref&&site.project===pinnedProject&&site.clientId===pinnedClient);
       requireAccess(version===epoch && site.client===client);
       const state=client.state();
       requireAccess(!state.pendingAck && !state.reconcile);
+      if(details)requireAccess(site.rp===rp&&site.issuer===issuer&&state.installation===installation&&
+        (!site.kind||site.kind==='shnir')&&(state.mode==='managed'||
+        state.mode==='pilot'&&state.pilot.includes(ref.actor)));
       return state.assignments.filter(r=>r.local_id===ref.actor && r.principal_id===ref.subject &&
         r.local_project===project && r.project_id===site.project && Date.parse(r.expires_at)>Date.now());
     };
     const initial=new Set(grants().map(pin));
     const expires=claims.exp*1000;
+    const assigned=t=>t&&grants().some(r=>initial.has(pin(r))&&r.object_id===t.object_id&&
+      r.object_type===t.object_type&&r.operation===t.operation&&
+      (t!==detail||human(r)&&r.local_role==='detail.read'&&r.request_id&&Number.isSafeInteger(r.version)&&r.version>0&&
+        (r.installation_id===undefined||r.installation_id===installation)));
     async function check(targets) {
       // No offline read cache for this path, especially for raw data.
       const until=Math.min(expires,Date.now()+5000);
       for(const t of targets) {
-        requireAccess(grants().some(r=>initial.has(pin(r)) && r.object_id===t.object_id &&
-          r.object_type===t.object_type && r.operation===t.operation));
+        requireAccess(assigned(t));
         requireAccess(await site.check(accessToken,t));
       }
-      requireAccess(Date.now()<until);
+      requireAccess(Date.now()<until&&targets.every(assigned));
       return until;
     }
-    const start=await check([summary]);
+    const entry=assigned(summary)?summary:detail;
+    const start=await check([entry]);
     const opened=await call('sign-in',{...ref,request_id:randomUUID(),until:start,
       expires:claims.exp});
     requireAccess(opened.actor===ref.actor && opened.source==='psina' && opened.session);
@@ -94,6 +111,22 @@ export function bridge({installation,project,call}) {
         const fields=structuredClone(args),keys=inputs.get(op);
         requireAccess(keys && Object.getPrototypeOf(fields)===Object.prototype &&
           Object.keys(fields).length===keys.length && keys.every(k=>typeof fields[k]==='string'));
+        if(op==='detail'){
+          requireAccess(detail&&/^[a-f0-9]{32}$/.test(fields.issue));
+          const invoke=(name,until)=>call(name,{...fields,...ref,session:opened.session,detail:true,
+            until,request_id:randomUUID()});
+          const until=await check([detail]);
+          const card=await invoke('detail',until);
+          requireAccess(Date.now()<until&&card.issue_id===fields.issue);
+          // Neither a stale issuer snapshot nor a local archive during the
+          // online recheck may release an already fetched card.
+          const deadline=await check([detail]);
+          const current=await invoke('detail-confirm',deadline);
+          requireAccess(same(card,current)&&assigned(detail)&&Date.now()<deadline);
+          return {installation_id:installation,project_id:pinnedProject,local_project:project,
+            issue_id:card.issue_id,kind:card.kind,status:card.status,severity:card.severity,
+            count:card.count,revision:card.revision,first_seen:card.first_seen,last_seen:card.last_seen};
+        }
         const sensitive=op==='dump' || op==='attachment' || op==='file';
         const targets=sensitive?[summary,operator,raw]:[summary];
         const until=await check(targets);
@@ -111,7 +144,8 @@ export function bridge({installation,project,call}) {
         return run('file',{event:parts[2],file:parts[3]});
       });
     }
-    return {actor:opened.actor,source:opened.source,run,open};
+    return {actor:opened.actor,source:opened.source,run,open,
+      detailOnly:entry===detail,canDetail:Boolean(assigned(detail))};
   }
 
   // The agent never receives a personal login. Accept one named tool, exactly
@@ -136,5 +170,5 @@ export function bridge({installation,project,call}) {
       return data;
     });
   }
-  return {identify,link,resume,mode,signIn:(site,credentials)=>safe(()=>login(site,credentials)),tool};
+  return {identify,link,resume,mode,details,signIn:(site,credentials)=>safe(()=>login(site,credentials)),tool};
 }

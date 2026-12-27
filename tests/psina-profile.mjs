@@ -23,7 +23,10 @@ const x=structuredClone(input)
 x.installations.find(i=>i.product==='shnir').product_version='1.0.0-rc.1'
 assert.throws(()=>validate(s,x))
 assert.deepEqual(p.products.lode.capabilities,['revision.read','shelf.propose'])
-for(const [product,capability] of [['shnir','detail.read'],['lode','path.read']]){
+const explicit=structuredClone(input)
+explicit.installations.find(i=>i.product==='shnir').capabilities=['detail.read']
+assert.deepEqual(validate(s,explicit).products.shnir.capabilities,['detail.read'])
+for(const [product,capability] of [['shnir','detail.write'],['lode','path.read']]){
   const altered=structuredClone(input)
   altered.installations.find(i=>i.product===product).capabilities.push(capability)
   assert.throws(()=>validate(s,altered),{code:'unsupported_operation'})
@@ -56,7 +59,7 @@ assert.deepEqual(rows[1].result.tools.map(t=>t.name),['shnir_summary'])
 assert.ok(rows[2].error&&rows[3].error)
 const matrix=await execute(['capabilities'])
 assert.equal(matrix.joint.available,false)
-assert.equal(matrix.operations['detail.read'],'unsupported')
+assert.equal(matrix.operations['detail.read'],'human_only_online_opt_in')
 assert.equal(matrix.next_lab.status,'windows_local_only')
 assert.equal(matrix.next_lab.evidence.joint,false)
 assert.equal(matrix.next_lab.evidence['detail.read'],'denied')

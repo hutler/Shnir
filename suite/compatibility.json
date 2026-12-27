@@ -67,6 +67,6 @@
       "head":3
     }
   },
-  "operations": {"summary.read":"online","operator":"human","raw.read":"operator_and_local_raw","detail.read":"unsupported","feedback.image":"unsupported"},
+  "operations": {"summary.read":"online","operator":"human","raw.read":"operator_and_local_raw","detail.read":"human_only_online_opt_in","feedback.image":"unsupported"},
   "joint": {"available":false,"requires":["PSina-h0q","PSina-3sp","PSina-ema","Shnir-wc5.12"]}
 }

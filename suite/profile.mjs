@@ -54,7 +54,7 @@ export function validate(s,profile){
       requireThat(entry.product_version==='0.5.4'&&entry.adapter_version==='1.0+psina.740450a4','unsupported_version')
       requireThat(capabilities.every(v=>['revision.read','shelf.propose'].includes(v)),'unsupported_operation')
     }
-    if(product==='shnir')requireThat(capabilities.every(v=>['summary.read','operator','raw.read'].includes(v)),'unsupported_operation')
+    if(product==='shnir')requireThat(capabilities.every(v=>['summary.read','operator','raw.read','detail.read'].includes(v)),'unsupported_operation')
     const mapping=projects.find(m=>m.local_project===app[key])
     requireThat(mapping&&app.origin===entry.origin,'binding_mismatch')
     products[product]={...entry,...mapping}
@@ -64,7 +64,7 @@ export function validate(s,profile){
   requireThat(typeof s.lode.branch==='string'&&/^[\w][\w./-]{0,127}$/.test(s.lode.branch)&&
     !s.lode.branch.split('/').some(v=>!v||v==='..'||v==='.'))
   requireThat(products.shnir.product_version===release&&products.shnir.adapter_version==='1.0'&&
-    products.shnir.capabilities.includes('summary.read'),'unsupported_version')
+    products.shnir.capabilities.some(op=>['summary.read','detail.read'].includes(op)),'unsupported_version')
   return {issuer,project_id,web_origin:s.shnir.origin,products}
 }
 
@@ -138,14 +138,10 @@ export async function resolveEvidence(s,profile,name,locator,authorize){
     requireThat([v.pipeline_id,v.run_id,v.attempt_id].every(uuid)&&Number.isSafeInteger(v.size)&&
       v.size>=0&&typeof v.sha256==='string'&&/^[a-f0-9]{64}$/.test(v.sha256))
   }
-  const op=name==='lode'?'revision.read':'runs.read'
   // M10 can preview a registered revision but cannot attest the active depot ID.
   // Pinned reads use revision.read only. A path grant cannot fill that gap.
   if(name==='lode')requireThat(product.adapter_version!=='1.0+psina.740450a4','unsupported_operation')
-  // The trusted build has no detail.read contract. validate() rejects profiles
-  // claiming this assignment even when an operator or raw grant is present.
-  requireThat(p.products.shnir.capabilities.includes('detail.read')&&product.capabilities.includes(op)&&
-    typeof authorize==='function','unsupported_operation')
-  await checkEvidenceAtTarget({name,origin:s[name].origin,operation:op,locator:v},authorize)
-  return v
+  // A Shnir card never delegates authority to a peer. No product resolver
+  // is enabled until each target's authenticated navigation is accepted.
+  requireThat(false,'unsupported_operation')
 }

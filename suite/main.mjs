@@ -66,7 +66,7 @@ export async function execute([action,path,approval]){
   }
   const state=snapshot(c,p)
   const info={version:release,schema:5,mode:state.mode,linked:state.linked,joint:matrix.joint.available,
-    roles:state.roles,exceptions:['emergency_admin','ingest','publisher'],detail:false}
+    roles:state.roles,exceptions:['emergency_admin','ingest','publisher'],detail:p.products.shnir.capabilities.includes('detail.read')}
   if(action==='doctor')return {...info,online_checked:false}
   const operation=action==='plan'?approval:action
   need(['prove','activate','inventory','serve'].includes(operation),'unsupported_operation')

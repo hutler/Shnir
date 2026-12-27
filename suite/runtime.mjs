@@ -25,7 +25,8 @@ export function instance(p,owner,call) {
   need(typeof actor==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(actor)&&
     typeof subject==='string'&&/^[a-zA-Z0-9_-]{1,256}$/.test(subject))
   const ref={installation,project,actor,subject}
-  const adapter=bridge({installation,project,call})
+  const details=p.products.shnir.capabilities?.includes('detail.read')===true
+  const adapter=bridge({installation,project,call,details,projectId:p.project_id,clientId})
   return {adapter,ref,clientId,inventory:()=>call('inventory',ref)}
 }
 
@@ -56,7 +57,7 @@ export async function connect(instance,p,options) {
   const {adapter,ref,clientId}=instance
   const {installation,subject,actor:local_id,project:local_project}=ref
   const {Adapter,send,stateFile,verifyRecovery,createClient,ca,clientSecret}=options
-  const project=p.project_id,targets=scopes(local_project)
+  const project=p.project_id,targets=scopes(local_project,adapter.details)
   let mode=await adapter.resume(local_id,subject)
   async function apply() {
     const state=client.state()
@@ -87,6 +88,7 @@ export async function connect(instance,p,options) {
     const r=await send({action:'check',access_token,principal_id:subject,project_id:project,
       local_id,...target,sequence,generation})
     const after=client.state()
+    if(target.operation==='detail.read'&&(r.read!==false||r.ttl_ms!==0))return false
     return r.allowed===true&&r.sequence===sequence&&r.generation===generation&&
       after.sequence===sequence&&after.generation===generation&&!after.pendingAck&&!after.reconcile
   }

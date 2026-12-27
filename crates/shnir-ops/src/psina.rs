@@ -198,6 +198,29 @@ impl App {
                         json!({"items":items})
                     }
                 }
+                "detail" | "detail-confirm" => {
+                    // Only the existing, locally authorised human session may read
+                    // one issue. Never select user text, events, owners or files.
+                    require(v["detail"] == true && !machine)?;
+                    let issue = req(v, "issue")?;
+                    require(issue.len() == 32 && issue.bytes().all(|c| c.is_ascii_hexdigit()))?;
+                    let record = q("SELECT kind,severity,status,count,revision,first_seen,last_seen
+                        FROM issues WHERE project=? AND id=?
+                        AND kind IN ('crash','error','warning','assert','ensure','hang','recovered','performance','feedback','diagnostic','session_start','session_end')
+                        AND severity IN ('info','warning','error','fatal')
+                        AND status IN ('New','Open','Investigating','Regressed','Resolved','Ignored')")
+                        .bind(p).bind(issue).fetch_optional(&mut *db).await?.ok_or(DENY)?;
+                    let stamp = |field: &str| {
+                        chrono::DateTime::parse_from_rfc3339(record.get::<&str, _>(field))
+                            .map(|t| t.timestamp())
+                            .map_err(|_| DENY)
+                    };
+                    json!({"issue_id":issue,"kind":record.get::<&str,_>("kind"),
+                        "status":record.get::<&str,_>("status"),
+                        "severity":record.get::<&str,_>("severity"),
+                        "count":record.get::<i64,_>("count"),"revision":record.get::<i64,_>("revision"),
+                        "first_seen":stamp("first_seen")?,"last_seen":stamp("last_seen")?})
+                }
                 "dump" | "attachment" | "file" => {
                     require(
                         row.get::<&str, _>("role") == "operator"
