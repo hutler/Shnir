@@ -1,9 +1,81 @@
 name: PSina integration
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      h0q:
+        description: Run only the isolated PSina migration 38 compatibility tests
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
+  migration:
+    if: inputs.h0q == true
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+      PSINA_MAINTENANCE: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: target/psina
+          repository: hutler/PSina
+          ref: 6cb60438f683eef7b24729b42b917aa33d19a037
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: target/legacy
+          ref: cdb3ba18bc77a2ae24522a9b2268b4616ff817ed
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build isolated migration candidate and schema 4 and 5 clients
+        run: |
+          npm --prefix target/psina ci --ignore-scripts --no-audit --no-fund
+          cargo build --locked --manifest-path target/psina/Cargo.toml --example lab-cert --bin psina
+          npm --prefix web ci
+          npm --prefix web run build
+          cargo build --locked -p shnir
+          mkdir -p target/legacy/crates/shnir-ops/examples
+          cat target/psina/adapters/shnir/{driver.rs,legacy.inc} > target/legacy/crates/shnir-ops/examples/shnir_lab.rs
+          cargo build --manifest-path target/legacy/Cargo.toml --locked -p shnir-ops --example shnir_lab
+      - name: Verify live human grants, local denial, revocation in flight and Chrome cache
+        working-directory: target/psina
+        env:
+          SHNIR_NEW: ../..
+          SHNIR_OLD: ../legacy
+        run: |
+          test "$(git rev-parse HEAD)" = 6cb60438f683eef7b24729b42b917aa33d19a037
+          git -C ../.. rev-parse HEAD
+          sha256sum target/debug/psina${{ runner.os == 'Windows' && '.exe' || '' }} ../debug/shnir${{ runner.os == 'Windows' && '.exe' || '' }}
+          node ../../tests/psina-h0q.mjs --preflight
+          node ../../tests/psina-h0q.mjs --disposable-test | tee ../grant.json
+          node ../../tests/psina-h0q.mjs --client-test | tee ../cache.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h0q-${{ runner.os }}
+          path: |
+            target/grant.json
+            target/cache.json
+          if-no-files-found: error
+          retention-days: 14
   integration:
+    if: inputs.h0q != true
     strategy:
       fail-fast: false
       matrix:

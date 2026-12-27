@@ -30,6 +30,7 @@ async function main(){
   assert.ok(process.argv.length===3&&['--preflight','--disposable-test','--client-test','--baseline-client'].includes(action))
   stage='contract'
   const revision=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',windowsHide:true,stdio:'pipe'}).trim()
+  const migration=revision==='6cb60438f683eef7b24729b42b917aa33d19a037'
   const installation='shnir-tide',project='tide'
   const detail={object_type:'project',object_id:project,operation:'detail.read'}
   let withLab
@@ -37,7 +38,7 @@ async function main(){
     assert.equal(revision,'6d813f77055237942dd6a4f6346d32f5f1a4780e')
     withLab=(await load('scripts/product-lab.mjs')).withProduct
   }else{
-    assert.equal(revision,'04a1d4b011b1e9a524d35d4d08e42f481f705f84')
+    assert.ok(migration||revision==='04a1d4b011b1e9a524d35d4d08e42f481f705f84')
     const contract=await load('tests/shnir-detail/contract.mjs')
     assert.equal(contract.installation,installation)
     assert.equal(contract.project,project)
@@ -70,6 +71,10 @@ async function main(){
     const {rows}=await db.migrator.query(
       "SELECT psina.profile_operation('shnir','project','detail.read') AS enabled")
     assert.equal(rows[0].enabled,!baseline)
+    if(migration){
+      const ledger=await db.migrator.query('SELECT max(version) AS version FROM psina.schema_migrations')
+      assert.equal(Number(ledger.rows[0].version),38)
+    }
     const data=mkdtempSync(join(db.root,'shnir-h0q-'))
     const f=await seed(data)
     for(const name of ['cert.pem','key.pem']){
@@ -185,11 +190,11 @@ async function main(){
     }finally{await ch.close()}
   })
   if(clientTest){
-    result({stage:'client_complete',revision,installation,project,executed:true,
+    result({stage:'client_complete',revision,migration,installation,project,executed:true,
       localDenied:true,summaryGranted:true,detailGranted:!baseline,cacheReplay:false,detailRoute:false})
     return
   }
-  result({stage:'fixture_complete',revision,installation,project,detail,executed:true,
+  result({stage:'fixture_complete',revision,migration,installation,project,detail,executed:true,
     detailRoute:false,detailOnlyDump:false,positiveFileControl:true,deliveredAfterRevoke:0})
 }
 

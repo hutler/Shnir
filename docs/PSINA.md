@@ -44,9 +44,11 @@
 
 ### Изолированная проверка PSina-h0q
 
-Тест `tests/psina-h0q.mjs` предназначен только для одноразового стенда. Используйте отдельную копию PSina `04a1d4b011b1e9a524d35d4d08e42f481f705f84` с `tests/shnir-detail/lab.mjs`, Node.js 24 или новее под непривилегированной учётной записью, Windows или Linux x64. В PSina выполните `npm ci --ignore-scripts` и `cargo build --locked --example lab-cert --bin psina`. Для переменных SHNIR_NEW и SHNIR_OLD укажите абсолютные пути к двум собранным деревьям Shnir. В первом нужен target/debug/shnir из 94ce169 с собранным web. Во втором нужен target/debug/examples/shnir_lab из cdb3ba1, собранный из driver.rs и legacy.inc по рецепту workflow psina.yml. На Windows добавляется расширение .exe.
+Тест `tests/psina-h0q.mjs` предназначен только для одноразового стенда. Для проверки миграции используйте отдельную копию PSina `6cb60438f683eef7b24729b42b917aa33d19a037` с `tests/shnir-detail/lab.mjs`. Это локальная ветка владельца PSina. В ней проверяются версия схемы 38 и отсутствие автоматически выданных прав. В раннем стенде `04a1d4b011b1e9a524d35d4d08e42f481f705f84` разрешение добавляется только внутри теста, результат содержит `migration=false`. Нужны Node.js 24 или новее под непривилегированной учётной записью, Windows или Linux x64. В PSina выполните `npm ci --ignore-scripts` и `cargo build --locked --example lab-cert --bin psina`. Для переменных SHNIR_NEW и SHNIR_OLD укажите абсолютные пути к двум собранным деревьям Shnir. В первом нужен target/debug/shnir из 25b64cb или проверяемой версии rc.2 с собранным web. Во втором нужен target/debug/examples/shnir_lab из cdb3ba1, собранный из driver.rs и legacy.inc по рецепту workflow psina.yml. На Windows добавляется расширение .exe.
 
-Из корня этой копии PSina выполните две команды. Замените SHNIR_TESTS на путь к каталогу tests с подготовленным сценарием.
+Пока коммит миграции доступен в GitHub, владельцы репозитория могут отдельно запустить `gh workflow run psina.yml --ref main -f h0q=true` в Shnir. Этот режим проверяет только двустороннюю интеграцию на Ubuntu и Windows. В обычных запусках временная ветка не используется. После удаления коммита с сервера для повторного прогона понадобится доступная проверенная ревизия PSina. Автоматической подмены на main нет.
+
+Из корня этой копии PSina выполните три команды. Замените SHNIR_TESTS на путь к каталогу tests с подготовленным сценарием.
 
 ```sh
 node SHNIR_TESTS/psina-h0q.mjs --preflight
