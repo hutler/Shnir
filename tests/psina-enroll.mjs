@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
-import {readFileSync,writeFileSync} from 'node:fs'
+import {DatabaseSync} from 'node:sqlite'
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {peer} from '../target/psina/scripts/mtls.mjs'
 import {spare} from '../target/psina/scripts/lode-server.mjs'
 import {scopes} from '../suite/bridge.mjs'
 import {supervise} from '../suite/channel.mjs'
-import {digest} from '../suite/profile.mjs'
+import {instance,libraries,connect} from '../suite/runtime.mjs'
+import {digest,loadProfile} from '../suite/profile.mjs'
 import {execute} from '../suite/main.mjs'
 
 export async function provision({lab,db,artists,owner,product,binary}){
@@ -56,6 +58,17 @@ export async function provision({lab,db,artists,owner,product,binary}){
   const apply=async op=>call(op,(await call('plan',op)).approval)
   assert.equal((await call('doctor')).linked,false)
   await assert.rejects(call('prove','wrong'),/approval_mismatch/)
+  for(const schema of [4,999]){
+    const dir=path('schema-'+schema)
+    mkdirSync(dir)
+    const tmp=new DatabaseSync(join(dir,'shnir.db'))
+    tmp.exec('PRAGMA user_version='+schema)
+    tmp.close()
+    const before=sha(join(dir,'shnir.db'))
+    save(config,{...c,data:dir})
+    await assert.rejects(call('doctor'),/unsupported_schema/)
+    assert.equal(sha(join(dir,'shnir.db')),before)
+  }
   save(config,{...c,binary_sha256:'0'.repeat(64)})
   await assert.rejects(call('doctor'),/binary_mismatch/)
   save(config,{...c,backup_sha256:'0'.repeat(64)})
@@ -71,6 +84,21 @@ export async function provision({lab,db,artists,owner,product,binary}){
   const transition=async mode=>{
     const {inventory_id}=await apply('inventory')
     await api('mode',{inventory_id,mode,pilot:mode==='pilot'?[actor]:[],confirm:true})
+    if(mode==='pilot'){
+      const {p}=loadProfile(suite,binding,c)
+      const libs=await libraries(c.psina_home)
+      const send=libs.createTransport({origin:c.adapter_origin,installation,ca:lab.ca,
+        cert:readFileSync(c.adapter_cert),key:readFileSync(c.adapter_key)})
+      const channel=supervise(binary,data,'127.0.0.1:0')
+      try{
+        await assert.rejects(connect(instance(p,c,channel.call),p,{...libs,ca:lab.ca,clientSecret:client_secret,
+          stateFile:c.state_file,verifyRecovery:async()=>false,send:body=>{
+            if(body.action==='ack')throw Error('interrupted')
+            return send(body)
+          }}),/interrupted/)
+      }finally{await channel.close()}
+      assert.equal((await call('doctor')).mode,'pilot')
+    }
     await apply('inventory')
     assert.equal((await call('doctor')).mode,mode)
   }

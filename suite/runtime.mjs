@@ -60,7 +60,9 @@ export async function connect(instance,p,options) {
   let mode=await adapter.resume(local_id,subject)
   async function apply() {
     const state=client.state()
-    need(!state.reconcile,'reconcile')
+    // On restart the durable ACK is replayed before the first full snapshot.
+    // Reapply its transition idempotently. Reads still require a fresh sync.
+    need(!state.reconcile||state.pendingAck,'reconcile')
     if(state.mode!==mode){
       need(state.inventory_id&&state.pendingAck,'inventory_required')
       await adapter.mode(state.mode,state.pilot)
@@ -93,6 +95,6 @@ export async function connect(instance,p,options) {
     await client.sync()
     await apply()
     const rp=await createClient({issuer:p.issuer,clientId,clientSecret,ca,redirectUri:p.web_origin+'/callback'})
-    return {installation,subject,project,local_id,local_project,clientId,client,send,check,rp}
+    return {issuer:p.issuer,installation,subject,project,local_id,local_project,clientId,client,send,check,rp}
   } catch(e){client.close();throw e}
 }

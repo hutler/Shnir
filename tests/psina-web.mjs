@@ -47,9 +47,12 @@ await withProduct(async({lab,db,artists,owner:admin,product,connect})=>{
     const send=libs.createTransport({origin:lab.adapterBase,installation,ca:lab.ca,cert:tls('a-cert'),key:tls('a-key')})
     site.stopAdapter()
     const resumed=instance(p,owner,ch.call)
-    active=await restore(resumed,p,{...libs,send,ca:lab.ca,clientSecret:site.clientSecret,
+    let offline=false
+    const transport=body=>{if(offline)throw Error('offline');return send(body)}
+    active=await restore(resumed,p,{...libs,send:transport,ca:lab.ca,clientSecret:site.clientSecret,
       stateFile:join(db.root,'shnir-a.sqlite'),verifyRecovery:async()=>false})
     close=await startWeb({site:active,adapter:resumed.adapter,origin,cert:tls('cert'),key:tls('key')})
+    await (await import('./psina-browser.mjs')).browserCheck({lab,artist:artists.a,origin,cert:tls('cert'),nativeLogin:libs.nativeLogin})
     const cookie=r=>r.headers['set-cookie'][0].split(';')[0]
     const login=await exchange(origin+'/login',lab.ca,'GET')
     const callback=await site.authorize(login.headers.location)
@@ -62,14 +65,22 @@ await withProduct(async({lab,db,artists,owner:admin,product,connect})=>{
     assert.equal((await exchange(wrong,lab.ca,'GET',{Cookie:cookie(foreign)})).status,403)
     assert.equal((await exchange(origin+'/login?return=https://other.invalid',lab.ca,'GET')).status,401)
     const get=path=>exchange(origin+path,lab.ca,'GET',{Cookie:cookie(r)})
+    const detail=await get('/issues/unknown')
+    assert.equal(detail.status,403)
+    assert.equal(JSON.parse(detail.raw).required,'detail.read')
     const expected={items:[{severity:'error',count:2}]}
     assert.deepEqual(JSON.parse((await get('/summary')).raw),expected)
+    offline=true
+    assert.equal((await get('/summary')).status,403)
+    assert.equal((await ins.inventory()).mode,'managed')
+    offline=false
     assert.equal((await get('/api/v1/projects/tide/events/'+f.files.event+'/attachments/'+f.files['private-dump'])).status,403)
     const proof=agent.proof()
     const proof_file=join(db.root,'proof.json')
     writeFileSync(proof_file,JSON.stringify(agent.proof()),{mode:0o600})
     const {summary}=await import('../suite/agent.mjs')
     const config={proof_file,ca:join(db.root,'tls','ca.pem')}
+    await assert.rejects(summary({...p,project_id:'other'},config),/binding_mismatch/)
     assert.deepEqual(await summary(p,config),expected)
     await assert.rejects(summary(p,config))
     const post=()=>exchange(origin+'/machine/summary',lab.ca,'POST',{'Content-Type':'application/json'},JSON.stringify(proof))

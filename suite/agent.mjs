@@ -1,14 +1,12 @@
 import {request} from 'node:https'
 import {readFileSync} from 'node:fs'
 import {createInterface} from 'node:readline'
-import {requireThat as need,release} from './profile.mjs'
+import {bindingId,requireThat as need,release} from './profile.mjs'
 
-export async function summary(p,c){
-  const payload=readFileSync(c.proof_file)
-  need(payload.length<=32768)
+async function fetchJSON(p,ca,path,payload){
   const data=await new Promise((resolve,reject)=>{
-    const req=request(p.web_origin+'/machine/summary',{ca:readFileSync(c.ca),method:'POST',
-      headers:{'Content-Type':'application/json','Content-Length':payload.length}},res=>{
+    const req=request(p.web_origin+path,{ca,method:payload?'POST':'GET',signal:AbortSignal.timeout(8000),
+      headers:payload?{'Content-Type':'application/json','Content-Length':payload.length}:{}},res=>{
       const chunks=[]
       let size=0
       res.on('error',reject)
@@ -23,7 +21,23 @@ export async function summary(p,c){
     req.on('error',reject)
     req.end(payload)
   })
-  const {items}=JSON.parse(data)
+  return JSON.parse(data)
+}
+
+export async function discover(p,ca){
+  const data=await fetchJSON(p,ca,'/capabilities')
+  need(data.product==='shnir'&&data.version===release,'unsupported_version')
+  need(data.binding===bindingId(p),'binding_mismatch')
+  need(['pilot','managed'].includes(data.mode)&&data.tools?.includes('shnir_summary'),'unsupported_operation')
+  return {version:release,mode:data.mode,tools:['shnir_summary'],detail:false,authorized:false}
+}
+
+export async function summary(p,c){
+  const ca=readFileSync(c.ca)
+  await discover(p,ca)
+  const payload=readFileSync(c.proof_file)
+  need(payload.length<=32768)
+  const {items}=await fetchJSON(p,ca,'/machine/summary',payload)
   need(Array.isArray(items)&&items.length<=4)
   return {items:items.map(({severity,count})=>{
     need(['error','warning','fatal','info'].includes(severity)&&Number.isSafeInteger(count)&&count>=0)

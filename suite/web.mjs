@@ -1,7 +1,7 @@
 import {createServer} from 'node:https'
 import {randomBytes} from 'node:crypto'
 import {once} from 'node:events'
-import {requireThat as need} from './profile.mjs'
+import {bindingId,release,requireThat as need} from './profile.mjs'
 
 const random=()=>randomBytes(32).toString('base64url')
 const cookie=(key,value,seconds)=>key+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+seconds
@@ -55,6 +55,15 @@ export async function startWeb({site,adapter,origin,cert,key,bind}) {
     }
     const token=read(req,sessionName),session=sessions.get(token)
     const path=req.url
+    if(req.method==='GET'&&path==='/capabilities'){
+      const state=site.client.state()
+      const mode=state.mode
+      const ready=mode!=='standalone'&&!state.pendingAck&&!state.reconcile
+      return reply(200,{product:'shnir',version:release,mode,detail:false,
+        binding:bindingId({issuer:site.issuer,project_id:site.project,products:{shnir:{
+          installation_id:site.installation,local_project:site.local_project,client_id:site.clientId}}}),
+        tools:ready?['shnir_summary']:[]})
+    }
     if(req.method==='GET'&&(path==='/login'||(path==='/'&&!session))){
       need(flows.size<512)
       const id=random(),attempt=await rp.start()
@@ -100,6 +109,9 @@ export async function startWeb({site,adapter,origin,cert,key,bind}) {
       return reply(200,await adapter.tool(site,'shnir_summary',{project:site.local_project},proof))
     }
     if(!session)return reply(401,{error:'unauthenticated'})
+    if(req.method==='GET'&&/^\/(issues|evidence|events)(\/|$)/.test(path)){
+      return reply(403,{error:'unsupported_operation',required:'detail.read'})
+    }
     if(req.method!=='GET')return reply(404,{error:'not_found'})
     function current(){
       need(sessions.get(token)===session&&session.until>Date.now()&&!revoked.has(session.sid))

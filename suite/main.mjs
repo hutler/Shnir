@@ -7,7 +7,7 @@ import {loadProfile,digest,requireThat as need,release} from './profile.mjs'
 import {supervise} from './channel.mjs'
 import {connect,instance,enroll,libraries} from './runtime.mjs'
 import {startWeb} from './web.mjs'
-import {summary,mcp} from './agent.mjs'
+import {discover,summary,mcp} from './agent.mjs'
 
 const read=path=>JSON.parse(readFileSync(path))
 const secret=path=>readFileSync(path,'utf8').trim()
@@ -32,7 +32,11 @@ function snapshot(c,p){
     const people=keys.filter(k=>['operator','reader'].includes(k.role)&&!k.revoked&&k.expires>Date.now()/1000)
     need(people.some(k=>k.actor===c.actor),'actor_unavailable')
     need(people.length===1,'multiple_actors_unsupported')
-    return {linked:Boolean(link),mode:link?.mode??'standalone',fingerprint:digest(JSON.stringify([keys,links,project]))}
+    const roles={}
+    for(const role of ['reader','operator','ingest','publisher','agent']){
+      roles[role]=keys.filter(k=>k.role===role&&!k.revoked&&(!k.expires||k.expires>Date.now()/1000)).length
+    }
+    return {linked:Boolean(link),mode:link?.mode??'standalone',roles,fingerprint:digest(JSON.stringify([keys,links,project]))}
   }finally{db.close()}
 }
 
@@ -50,6 +54,7 @@ export async function execute([action,path,approval]){
   if(action==='capabilities')return matrix
   const c=read(path)
   const {p}=loadProfile(c.suite,c.profile,c)
+  if(action==='discover')return discover(p,readFileSync(c.ca))
   if(action==='summary')return summary(p,c)
   if(action==='mcp')return mcp(p,c)
   if(action==='joint')throw Error('joint_unavailable')
@@ -60,7 +65,8 @@ export async function execute([action,path,approval]){
     return {authenticated:true,authorized:false}
   }
   const state=snapshot(c,p)
-  const info={version:release,schema:5,mode:state.mode,linked:state.linked,joint:matrix.joint.available}
+  const info={version:release,schema:5,mode:state.mode,linked:state.linked,joint:matrix.joint.available,
+    roles:state.roles,exceptions:['emergency_admin','ingest','publisher'],detail:false}
   if(action==='doctor')return {...info,online_checked:false}
   const operation=action==='plan'?approval:action
   need(['prove','activate','inventory','serve'].includes(operation),'unsupported_operation')
@@ -109,15 +115,22 @@ export async function execute([action,path,approval]){
 }
 
 if(import.meta.url===pathToFileURL(process.argv[1]).href){
+  const known=['capabilities','discover','summary','mcp','joint','login','doctor','plan','prove','activate','inventory','serve']
+  const stage=known.includes(process.argv[2])?process.argv[2]:'unsupported'
+  const context={schema_version:1,product:'shnir',stage,mode:null}
   try{
+    need(stage!=='unsupported','unsupported_operation')
     const result=await execute(process.argv.slice(2))
-    if(result!==undefined)console.log(JSON.stringify({ok:true,data:result}))
+    if(result!==undefined)console.log(JSON.stringify({...context,mode:result.mode??null,ok:true,code:'ok',
+      retryable:false,next:result.next??null,data:result}))
   }catch(e){
     const codes=['joint_unavailable','invalid_profile','trust_mismatch','binding_mismatch','unsupported_version',
       'unsupported_adapter','unsupported_schema','binary_mismatch','approval_mismatch','state_changed','link_required',
       'multiple_actors_unsupported','actor_unavailable','project_unavailable','backup_mismatch','recovery_required','unsupported_operation']
     const code=codes.includes(e.message)?e.message:'denied_or_offline'
-    console.log(JSON.stringify({ok:false,error:{code}}))
+    const next=({joint_unavailable:'wait_for_joint_approval',approval_mismatch:'plan',
+      backup_mismatch:'verify_backup',link_required:'prove',denied_or_offline:'check_connectivity_and_grant'})[code]??'verify_configuration'
+    console.log(JSON.stringify({...context,ok:false,code,retryable:code==='state_changed',next,error:{code}}))
     process.exitCode=1
   }
 }

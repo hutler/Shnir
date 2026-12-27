@@ -10,6 +10,7 @@ export function requireThat(ok,code='invalid_profile') {
 const exact=(v,names)=>requireThat(v&&typeof v==='object'&&!Array.isArray(v)&&
   Object.keys(v).length===names.length&&names.every(k=>Object.hasOwn(v,k)))
 const id=v=>typeof v==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(v)
+const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v)&&/[1-9a-f]/.test(v)
 const alias=v=>typeof v==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(v)
 function origin(s){
   requireThat(typeof s==='string'&&/^https:\/\/[a-zA-Z0-9.-]+(:[0-9]{1,5})?$/.test(s))
@@ -62,12 +63,17 @@ export function validate(s,profile){
   return {issuer,project_id,web_origin:s.shnir.origin,products}
 }
 
+export function bindingId(p){
+  const entry=p.products.shnir
+  return digest(JSON.stringify([p.issuer,p.project_id,entry.installation_id,entry.local_project,entry.client_id]))
+}
+
 // Pins come from operator-owned storage, never the portable profile.
 export function loadProfile(suite,profile,trust){
   const first=readFileSync(suite),second=readFileSync(profile)
   requireThat(digest(first)===trust.suite_sha256&&digest(second)===trust.profile_sha256,'trust_mismatch')
-  const s=JSON.parse(first),p=validate(s,JSON.parse(second))
-  return {s,p,profile:JSON.parse(second)}
+  const s=JSON.parse(first),profileData=JSON.parse(second)
+  return {s,p:validate(s,profileData),profile:profileData}
 }
 
 // Coordinates are not grants. Call the target's authenticated resolver on every open.
@@ -78,6 +84,7 @@ export async function resolveEvidence(s,profile,name,locator,authorize){
   const product=p.products[name]
   const common=['installation_id','project_id','local_project']
   const fields=name==='lode'?['depot_id','revision','path']:['pipeline_id','run_id','attempt_id','path','size','sha256']
+  if(name==='lode'&&Object.hasOwn(locator??{},'object_id'))fields.push('object_id')
   const v=structuredClone(locator)
   exact(v,common.concat(fields))
   requireThat(v.installation_id===product.installation_id&&v.local_project===product.local_project&&
@@ -85,9 +92,10 @@ export async function resolveEvidence(s,profile,name,locator,authorize){
   requireThat(typeof v.path==='string'&&v.path.length<=1024&&
     v.path.split('/').every(part=>part&&part!=='.'&&part!=='..'&&!/[\\:\x00-\x1f]/.test(part)))
   if(name==='lode'){
+    if(Object.hasOwn(v,'object_id'))requireThat(typeof v.object_id==='string'&&/^[a-f0-9]{64}$/.test(v.object_id))
     requireThat(v.depot_id===product.depot_id&&Number.isSafeInteger(v.revision)&&v.revision>0)
   }else{
-    requireThat([v.pipeline_id,v.run_id,v.attempt_id].every(alias)&&Number.isSafeInteger(v.size)&&
+    requireThat([v.pipeline_id,v.run_id,v.attempt_id].every(uuid)&&Number.isSafeInteger(v.size)&&
       v.size>=0&&typeof v.sha256==='string'&&/^[a-f0-9]{64}$/.test(v.sha256))
   }
   const op=name==='lode'?'revision.read':'runs.read'

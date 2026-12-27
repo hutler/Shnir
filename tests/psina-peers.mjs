@@ -35,7 +35,7 @@ export async function peers({connect,db,shnir}){
     const adapter=bridge({installation,accounts,call:host.call})
     const runs={object_type:'project',object_id:project,operation:'runs.read'}
     const sm=await connect({peerName:'c',installation,kind:'smelter',local_id:'art',local_project:project,adapter,
-      targets:[runs],prove:()=>adapter.identify(code),redirectUri:'https://127.0.0.4:8443/callback'})
+      targets:[runs],prove:()=>adapter.identify(code),redirectUri:'https://127.0.0.1:8443/callback'})
     await sm.setMode('pilot')
     await sm.setMode('managed')
     await sm.grant(runs)
