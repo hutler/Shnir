@@ -47,8 +47,13 @@ export async function browserCheck({lab,artist,origin,cert,nativeLogin}){
     await Promise.all(observed)
     assert.equal(authorizations,2)
     assert.equal(violation,false)
+    const signedOut=page.waitForResponse(r=>r.url()===origin+'/logout'&&r.request().method()==='POST')
     await page.locator('button').click()
     await page.waitForURL(origin+'/logout')
+    const response=await signedOut
+    assert.equal(response.status(),200)
+    assert.deepEqual(await response.json(),{signed_out:true,revoked:true})
+    assert.ok(!(await context.cookies(origin)).some(c=>c.name==='__Host-shnir-psina'))
     console.log('PASS Chrome, existing MFA session, web + native PKCE, isolated cookies and logout')
   }finally{await browser.close()}
 }

@@ -44,8 +44,8 @@ const close=await startWeb({site,origin,cert,key,adapter:{...adapter,async signI
   session=await adapter.signIn(...args)
   return session
 }}})
-const send=(path,cookie='',body)=>new Promise((resolve,reject)=>{
-  const req=request(origin+path,{ca:cert,method:body?'POST':'GET',headers:{cookie,'content-type':'application/json'}},res=>{
+const send=(path,cookie='',body,from=origin)=>new Promise((resolve,reject)=>{
+  const req=request(origin+path,{ca:cert,method:body?'POST':'GET',headers:{cookie,origin:from,'content-type':'application/json'}},res=>{
     let text=''
     res.on('data',v=>text+=v)
     res.on('end',()=>resolve({status:res.statusCode,cookie:res.headers['set-cookie']?.[0].split(';')[0],
@@ -82,6 +82,21 @@ try{
     assignments=[]
     assert.equal((await send('/summary',cookie)).status,403)
     assert.equal((await send('/issues/known',cookie)).status,403)
+    let revoked=false,pulls=0
+    site.rp.revoke=async token=>{assert.equal(token,accessToken);revoked=true}
+    site.client.sync=async()=>{
+      assert.equal(revoked,true)
+      pulls++
+      if(mode==='pilot')throw Error('offline')
+    }
+    for(const from of ['null','https://other.invalid']){
+      assert.equal((await send('/logout',cookie,'{}',from)).status,403)
+      assert.equal(revoked,false)
+    }
+    const out=await send('/logout',cookie,'{}')
+    assert.deepEqual(out.body,{signed_out:true,revoked:true})
+    assert.equal(pulls,mode==='pilot'?1:2)
+    assert.equal((await send('/summary',cookie)).status,401)
   }
   assert.equal(local,0)
   assert.equal(upstream,0)

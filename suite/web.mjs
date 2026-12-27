@@ -99,6 +99,15 @@ export async function startWeb({site,adapter,origin,cert,key,bind,navigation}) {
       sessions.delete(token)
       res.setHeader('Set-Cookie',cookie(sessionName,'',0))
       const revoked=await rp.revoke(session.access).then(()=>true,()=>false)
+      // push_logout advances the installation cursor. A concurrent sync can
+      // have started before the revoke, so pull again after it completes.
+      // A transport failure never restores the old session or permits a read.
+      if(revoked){
+        try{
+          await site.client.sync()
+          await site.client.sync()
+        }catch{/* The normal sync loop will reconcile. Online checks still apply. */}
+      }
       return reply(200,{signed_out:true,revoked})
     }
     if(req.method==='POST'&&path==='/machine/summary'){

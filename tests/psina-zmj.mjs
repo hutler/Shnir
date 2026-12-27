@@ -190,13 +190,13 @@ async function main(){
         await read(path,200)
         const signedOut=page.waitForResponse(r=>r.url()===web+'/logout')
         await page.getByRole('button',{name:'Выйти'}).click()
-        assert.equal((await signedOut).status(),200)
+        const out=await signedOut
+        assert.equal(out.status(),200)
+        assert.deepEqual(await out.json(),{signed_out:true,revoked:true})
         await read(path,401)
         await page.goto('about:blank')
-        // PSina advances the installation stream on local logout. The lab
-        // drives the same sync loop manually to keep the mid-read races exact.
-        await active.client.sync()
-        await active.client.sync()
+        // No sleep or manual sync. The product completes logout before a
+        // fresh OIDC grant is used with the same installation.
         const fresh=await page.goto(web+'/card')
         stage+='_'+(new URL(fresh.url()).origin===web?'product':'issuer')+'_'+fresh.status()
         assert.equal(fresh.status(),200)
