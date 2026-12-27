@@ -8,13 +8,17 @@ on:
         description: Run the isolated Shnir human card test with PSina migration 046
         type: boolean
         default: false
+      linked:
+        description: Run two isolated browser passes against the pinned 046+047, T249 and Smelter candidates
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   migration:
-    if: inputs.h0q == true
+    if: inputs.h0q || inputs.linked
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -34,12 +38,27 @@ jobs:
         with:
           path: target/psina
           repository: hutler/PSina
-          ref: d4c8b6096e3a15ff32430335ae302ee05a1e6a3a
+          ref: ${{ inputs.linked && 'ccb3e6372ab0e0a936139588649ee8385984e5bf' || 'd4c8b6096e3a15ff32430335ae302ee05a1e6a3a' }}
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           path: target/legacy
           ref: cdb3ba18bc77a2ae24522a9b2268b4616ff817ed
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: inputs.linked
+        with:
+          path: target/psina/source
+          repository: hutler/Lode
+          ref: b14c5d990857c3f81bc3da322b414cb9595bfebd
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: inputs.linked
+        with:
+          path: target/psina/product
+          repository: hutler/UmpaLumpaCDCI
+          ref: 9ba87a74dac8bfbaa8bd66302602505506ec784f
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -55,6 +74,7 @@ jobs:
           cat target/psina/adapters/shnir/{driver.rs,legacy.inc} > target/legacy/crates/shnir-ops/examples/shnir_lab.rs
           cargo build --manifest-path target/legacy/Cargo.toml --locked -p shnir-ops --example shnir_lab
       - name: Verify live human grants, local denial, revocation in flight and Chrome cache
+        if: ${{ !inputs.linked }}
         working-directory: target/psina
         env:
           SHNIR_NEW: ../..
@@ -64,14 +84,29 @@ jobs:
           git -C ../.. rev-parse HEAD
           sha256sum target/debug/psina${{ runner.os == 'Windows' && '.exe' || '' }} ../debug/shnir${{ runner.os == 'Windows' && '.exe' || '' }}
           node ../../tests/psina-zmj.mjs | tee ../detail.json
+      - name: Verify linked readers with two separate issuers and fresh data
+        if: inputs.linked
+        working-directory: target/psina
+        env:
+          SHNIR_NEW: ../..
+          SHNIR_OLD: ../legacy
+          LODE_BIN: source/lode/target/debug
+          CARGO_PROFILE_TEST_DEBUG: '0'
+        run: |
+          (cd source/lode && cargo build --locked --bin lode --bin loded)
+          (cd product && npm --prefix web ci && npm --prefix web run build && cargo build --locked --bin smelter)
+          for pass in 1 2; do
+            node ../../tests/psina-zmj.mjs --linked --report="../linked-$pass.json"
+            git -C product diff --exit-code HEAD --
+          done
       - uses: actions/upload-artifact@v4
         with:
-          name: detail-${{ runner.os }}
-          path: target/detail.json
+          name: ${{ inputs.linked && 'linked' || 'detail' }}-${{ runner.os }}
+          path: ${{ inputs.linked && 'target/linked-*.json' || 'target/detail.json' }}
           if-no-files-found: error
           retention-days: 14
   integration:
-    if: inputs.h0q != true
+    if: ${{ !inputs.h0q && !inputs.linked }}
     strategy:
       fail-fast: false
       matrix:
@@ -162,6 +197,7 @@ jobs:
           node tests/psina-profile.mjs
           node tests/psina-detail.mjs
           node tests/psina-binding.mjs
+          node tests/psina-navigation.mjs
       - name: Build Smelter PR 15 and the Lode M10 core
         if: matrix.track == 'pilot'
         working-directory: target/psina

@@ -1,5 +1,14 @@
 {
   "schema_version": 1,
+  "linked_lab": {
+    "issuer":"ccb3e6372ab0e0a936139588649ee8385984e5bf",
+    "source":"b14c5d990857c3f81bc3da322b414cb9595bfebd",
+    "product":"9ba87a74dac8bfbaa8bd66302602505506ec784f",
+    "passes_per_os":2,
+    "target_ui":"lab",
+    "requires":["detail.read","revision.read","runs.read","channel.package"],
+    "production_navigation":false
+  },
   "issuer": {"product":"PSina","revision":"c49e7d6c680916de46d249f4129b60a12a844cbe","api":["M06","M07","M13"]},
   "shnir": [
     {"version":"0.8.1","schema":4,"managed":false,"status":"migration_source"},

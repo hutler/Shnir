@@ -3,6 +3,7 @@
 function client(){
   const form=document.querySelector('#lookup'),input=form.querySelector('input')
   const rows=document.querySelector('dl'),notice=document.querySelector('[role=status]')
+  const related=document.querySelector('nav')
   const labels={installation_id:'Установка',project_id:'Проект',local_project:'Проект Shnir',
     issue_id:'Проблема',kind:'Тип',severity:'Уровень',status:'Состояние',count:'События',
     first_seen:'Впервые',last_seen:'Последний раз',revision:'Версия карточки'}
@@ -13,6 +14,7 @@ function client(){
     pending?.abort()
     clearTimeout(timer)
     rows.replaceChildren()
+    related.replaceChildren()
     input.value=''
     notice.textContent=message
   }
@@ -35,6 +37,17 @@ function client(){
         contents.append(title,value)
       }
       rows.replaceChildren(contents)
+      if(data.related===true){
+        if(!related.querySelector('a')){
+          related.replaceChildren()
+          for(const [name,label] of [['smelter','Сборка и попытка в Smelter'],['lode','Исходник в Lode']]){
+            const link=document.createElement('a')
+            link.href='/issues/'+selected+'/open/'+name
+            link.textContent=label
+            related.append(link)
+          }
+        }
+      }else related.textContent='Переходы недоступны. Для этой версии карточки нет подтверждённой связки с Lode и Smelter.'
       notice.textContent='Доступ подтверждён'
       timer=setTimeout(load,1500)
     }catch{
@@ -72,10 +85,10 @@ export function cardPage(nonce){
   input,button{padding:.65rem .85rem;border-radius:6px;border:1px solid #53677d;background:#182736;color:inherit;font:inherit}
   input{flex:1;min-width:0;font:15px monospace}button{cursor:pointer}#lookup button{color:#102a2a;background:#7edac7}
   dl{display:grid;grid-template-columns: minmax(7rem,1fr) 2fr}dt,dd{margin:0;padding:.6rem 0;border-bottom:1px solid #354556;overflow-wrap:anywhere}
-  dt,p{color:#bbcadc}header{color:#7edac7}</style>
+  dt,p,nav{color:#bbcadc}header,a{color:#7edac7}nav{display:flex;gap:1em;flex-wrap:wrap}</style>
   <header>Shnir · PSina<form method="post" action="/logout"><button>Выйти</button></form></header>
   <h1>Карточка проблемы</h1><label for="issue">Идентификатор проблемы</label>
   <form id="lookup" autocomplete="off"><input id="issue" required minlength="32" maxlength="32" pattern="[a-f0-9]{32}" spellcheck="false">
-  <button>Открыть</button></form><p role="status"></p><dl></dl>
+  <button>Открыть</button></form><p role="status"></p><dl></dl><nav aria-label="Связанные материалы"></nav>
   <script nonce="${nonce}">(${client.toString()})()</script></html>`
 }

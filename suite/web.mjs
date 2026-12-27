@@ -38,7 +38,7 @@ function page(rows,canDetail){
 
 // Separate origin for managed sign-in. No native credentials, proxy routes,
 // arbitrary return URLs or admin commands are accepted on this listener.
-export async function startWeb({site,adapter,origin,cert,key,bind}) {
+export async function startWeb({site,adapter,origin,cert,key,bind,navigation}) {
   const target=new URL(origin),rp=site.rp
   const flowName='__Host-shnir-flow',sessionName='__Host-shnir-psina'
   const flows=new Map(),sessions=new Map(),revoked=new Map()
@@ -120,10 +120,29 @@ export async function startWeb({site,adapter,origin,cert,key,bind}) {
           "'; connect-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
         return reply(200,cardPage(nonce),'text/html; charset=utf-8')
       }
+      const peer=/^\/issues\/([a-f0-9]{32})\/open\/(smelter|lode)$/.exec(path)
+      if(peer){
+        need(session.auth.canDetail&&req.headers['sec-fetch-site']==='same-origin'&&
+          req.headers['sec-fetch-mode']==='navigate')
+        const confirm=async()=>{
+          current()
+          const card=await session.auth.run('detail',{issue:peer[1]})
+          current()
+          return card
+        }
+        if(!navigation||!navigation.has(await confirm()))return reply(403,{error:'unsupported_operation'})
+        const location=await navigation.launch(peer[2],peer[1],{
+          kind:'human',iss:site.issuer,sub:session.sub,sid:session.sid,until:session.until,
+          installation:site.installation,clientId:site.clientId,project:site.project,local:site.local_project},confirm,
+          ()=>{current();return true})
+        current()
+        return redirect(location)
+      }
       const exact=/^\/issues\/([a-f0-9]{32})$/.exec(path)
       if(exact){
         const data=await session.auth.run('detail',{issue:exact[1]})
         current()
+        if(navigation?.has(data))return reply(200,{...data,related:true})
         return reply(200,data)
       }
     }
@@ -156,7 +175,9 @@ export async function startWeb({site,adapter,origin,cert,key,bind}) {
   }
   const server=createServer({cert,key,requestTimeout:10000,headersTimeout:10000},(req,res)=>{
     res.setHeader('Cache-Control','no-store')
-    res.setHeader('Referrer-Policy','no-referrer')
+    // A no-referrer form POST can send Origin: null, breaking the strict
+    // logout origin check. Never send issue paths to a different origin.
+    res.setHeader('Referrer-Policy','same-origin')
     res.setHeader('X-Content-Type-Options','nosniff')
     res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
     handle(req,res).catch(()=>{

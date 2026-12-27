@@ -93,7 +93,7 @@ export async function checkEvidenceAtTarget(request,authorize){
   const expected=structuredClone(request)
   const {name,locator:v}=expected
   requireThat(['lode','smelter'].includes(name)&&typeof authorize==='function','unsupported_operation')
-  if(name==='lode')requireThat(expected.operation==='revision.read','unsupported_operation')
+  requireThat(expected.operation===(name==='lode'?'revision.read':'runs.read'),'unsupported_operation')
   let result
   try{result=await authorize(structuredClone(expected))}
   catch{requireThat(false,'denied')}
@@ -114,7 +114,7 @@ export async function checkEvidenceAtTarget(request,authorize){
 
 // Reserving a locator does not authorize navigation.
 // Never turn a URL from a game, a crash log or a CI manifest into a navigation link.
-export async function resolveEvidence(s,profile,name,locator,authorize){
+export function evidenceRequest(s,profile,name,locator){
   const p=validate(s,profile)
   requireThat(['lode','smelter'].includes(name),'unsupported_target')
   const product=p.products[name]
@@ -129,7 +129,7 @@ export async function resolveEvidence(s,profile,name,locator,authorize){
   requireThat(v.installation_id===product.installation_id&&v.local_project===product.local_project&&
     v.project_id===p.project_id,'binding_mismatch')
   requireThat(typeof v.path==='string'&&v.path.length<=1024&&
-    v.path.split('/').every(part=>part&&part!=='.'&&part!=='..'&&!/[\\:\x00-\x1f]/.test(part)))
+    v.path.split('/').every(part=>part&&!/[. ]$/.test(part)&&!/[\\:*?"<>|#%\x00-\x1f\x7f-\x9f]/.test(part)))
   if(name==='lode'){
     if(Object.hasOwn(v,'object_id'))requireThat(typeof v.object_id==='string'&&/^[a-f0-9]{64}$/.test(v.object_id))
     requireThat(Number.isSafeInteger(v.revision)&&v.revision>0&&Number.isSafeInteger(v.depot_id)&&v.depot_id>0)
@@ -138,9 +138,13 @@ export async function resolveEvidence(s,profile,name,locator,authorize){
     requireThat([v.pipeline_id,v.run_id,v.attempt_id].every(uuid)&&Number.isSafeInteger(v.size)&&
       v.size>=0&&typeof v.sha256==='string'&&/^[a-f0-9]{64}$/.test(v.sha256))
   }
+  return {name,operation:name==='lode'?'revision.read':'runs.read',origin:product.origin,locator:v}
+}
+
+export async function resolveEvidence(s,profile,name,locator){
+  evidenceRequest(s,profile,name,locator)
   // M10 can preview a registered revision but cannot attest the active depot ID.
   // Pinned reads use revision.read only. A path grant cannot fill that gap.
-  if(name==='lode')requireThat(product.adapter_version!=='1.0+psina.740450a4','unsupported_operation')
   // A Shnir card never delegates authority to a peer. No product resolver
   // is enabled until each target's authenticated navigation is accepted.
   requireThat(false,'unsupported_operation')
