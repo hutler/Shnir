@@ -1,0 +1,16 @@
+{
+  "navigation": {
+    "version": 1,
+    "origin": "https://shnir-links.example.org:7446",
+    "bind": "127.0.0.1",
+    "ca": "/etc/shnir/peers-ca.pem",
+    "cert": "/run/secrets/links.pem",
+    "key": "/run/secrets/links-key.pem",
+    "peers": {
+      "lode": "REPLACE_WITH_CLIENT_DER_SHA256",
+      "smelter": "REPLACE_WITH_DISTINCT_CLIENT_DER_SHA256"
+    },
+    "catalog": "/etc/shnir/navigation.json",
+    "catalog_sha256": "REPLACE_WITH_FILE_SHA256"
+  }
+}

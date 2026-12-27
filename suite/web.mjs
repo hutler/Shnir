@@ -151,7 +151,7 @@ export async function startWeb({site,adapter,origin,cert,key,bind,navigation}) {
       if(exact){
         const data=await session.auth.run('detail',{issue:exact[1]})
         current()
-        if(navigation?.has(data))return reply(200,{...data,related:true})
+        if(navigation?.has(data))return reply(200,{...data,related:true,targets:navigation.names})
         return reply(200,data)
       }
     }

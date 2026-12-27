@@ -7,6 +7,7 @@ import {loadProfile,digest,requireThat as need,release} from './profile.mjs'
 import {supervise} from './channel.mjs'
 import {connect,instance,enroll,libraries} from './runtime.mjs'
 import {startWeb} from './web.mjs'
+import {gateway} from './gateway.mjs'
 import {discover,summary,mcp} from './agent.mjs'
 
 const read=path=>JSON.parse(readFileSync(path))
@@ -53,12 +54,14 @@ function recovery(c){
 export async function execute([action,path,approval]){
   if(action==='capabilities')return matrix
   const c=read(path)
-  const {p}=loadProfile(c.suite,c.profile,c)
+  const {p,s,profile}=loadProfile(c.suite,c.profile,c)
   if(action==='discover')return discover(p,readFileSync(c.ca))
   if(action==='summary')return summary(p,c)
   if(action==='mcp')return mcp(p,c)
-  if(action==='joint')throw Error('joint_unavailable')
-  const libs=await libraries(c.psina_home)
+  if(action==='joint'&&!c.navigation)throw Error('joint_unavailable')
+  // joint is a local preflight. Never load a target host or contact an
+  // issuer just to validate the catalog and its bindings.
+  const libs=action==='joint'?null:await libraries(c.psina_home)
   if(action==='login'){
     need(c.native_id&&!Object.values(p.products).some(a=>a.client_id===c.native_id))
     await libs.nativeLogin({issuer:p.issuer,clientId:c.native_id,ca:readFileSync(c.ca)})
@@ -67,7 +70,13 @@ export async function execute([action,path,approval]){
   const state=snapshot(c,p)
   const info={version:release,schema:5,mode:state.mode,linked:state.linked,joint:matrix.joint.available,
     roles:state.roles,exceptions:['emergency_admin','ingest','publisher'],detail:p.products.shnir.capabilities.includes('detail.read')}
-  if(action==='doctor')return {...info,online_checked:false}
+  const navigation=['doctor','joint','serve'].includes(action)?gateway(c,s,profile):null
+  if(navigation){
+    info.navigation=navigation.diagnostics
+    if(action==='serve')need(state.linked&&['pilot','managed'].includes(state.mode),'link_required')
+    if(action==='joint')info.next=state.linked?'doctor':'prove'
+  }
+  if(action==='doctor'||action==='joint')return {...info,online_checked:false}
   const operation=action==='plan'?approval:action
   need(['prove','activate','inventory','serve'].includes(operation),'unsupported_operation')
   const ca=readFileSync(c.ca),cert=readFileSync(c.adapter_cert),key=readFileSync(c.adapter_key)
@@ -84,7 +93,7 @@ export async function execute([action,path,approval]){
   }
   need(linking||state.linked,'link_required')
   const ch=supervise(c.binary,c.data,operation==='serve'?c.listen:'127.0.0.1:0')
-  let site,close
+  let site,close,closeGateway
   try{
     const ins=instance(p,c,ch.call)
     const actual=await ins.inventory()
@@ -99,7 +108,8 @@ export async function execute([action,path,approval]){
       return {inventory_id,next:'confirm_mode_in_psina'}
     }
     site.client.start()
-    close=await startWeb({site,adapter:ins.adapter,origin:p.web_origin,bind:c.bind,
+    closeGateway=await navigation?.start()
+    close=await startWeb({site,adapter:ins.adapter,origin:p.web_origin,bind:c.bind,navigation,
       cert:readFileSync(c.web_cert),key:readFileSync(c.web_key)})
     const stop=new Promise(resolve=>{
       process.once('SIGINT',resolve)
@@ -108,7 +118,7 @@ export async function execute([action,path,approval]){
     await Promise.race([ch.stopped.then(()=>{throw Error('offline')}),stop])
     return {stopped:true}
   }finally{
-    await close?.()
+    try{await closeGateway?.()}finally{await close?.()}
     site?.client.close()
     await ch.close()
   }

@@ -1,5 +1,6 @@
 {
   "schema_version": 1,
+  "navigation": {"version":1,"default":false,"transport":"mtls","diagnostic":"joint","installed_ui_verified":false},
   "linked_lab": {
     "issuer":"ccb3e6372ab0e0a936139588649ee8385984e5bf",
     "source":"b14c5d990857c3f81bc3da322b414cb9595bfebd",

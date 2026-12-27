@@ -41,6 +41,7 @@ function client(){
         if(!related.querySelector('a')){
           related.replaceChildren()
           for(const [name,label] of [['smelter','Сборка и попытка в Smelter'],['lode','Исходник в Lode']]){
+            if(data.targets&&!data.targets.includes(name))continue
             const link=document.createElement('a')
             link.href='/issues/'+selected+'/open/'+name
             link.textContent=label

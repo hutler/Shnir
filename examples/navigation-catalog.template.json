@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "binding": {
+    "issuer": "https://accounts.example.org",
+    "project_id": "tide",
+    "shnir": "crash-a",
+    "smelter": "ci-a",
+    "lode": "source-a"
+  },
+  "builds": [
+    {
+      "build_id": "REPLACE_WITH_IMPORT_BUILD_ID",
+      "issue_revision": 1,
+      "pipeline_id": "REPLACE_WITH_PIPELINE_UUID",
+      "channel": {
+        "name": "qa",
+        "assignment_id": "REPLACE_WITH_CHANNEL_ASSIGNMENT_UUID"
+      },
+      "source": {
+        "depot_id": 17,
+        "revision": 2,
+        "path": "Content/Environment/rock.txt",
+        "object_id": "REPLACE_WITH_FULL_LODE_OBJECT_ID"
+      }
+    }
+  ]
+}
