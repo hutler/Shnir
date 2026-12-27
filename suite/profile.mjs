@@ -93,6 +93,7 @@ export async function checkEvidenceAtTarget(request,authorize){
   const expected=structuredClone(request)
   const {name,locator:v}=expected
   requireThat(['lode','smelter'].includes(name)&&typeof authorize==='function','unsupported_operation')
+  if(name==='lode')requireThat(expected.operation==='revision.read','unsupported_operation')
   let result
   try{result=await authorize(structuredClone(expected))}
   catch{requireThat(false,'denied')}
@@ -100,8 +101,9 @@ export async function checkEvidenceAtTarget(request,authorize){
   checkCoordinates(v,result.locator)
   const actual=result.observed
   if(name==='lode'){
-    requireThat(Number.isSafeInteger(actual?.depot_id)&&actual.depot_id>0&&
-      actual.depot_id===v.depot_id&&actual.depot===v.local_project&&
+    checkCoordinates({installation_id:v.installation_id,depot:v.local_project,depot_id:v.depot_id,
+      branch:v.branch,revision:v.revision,path:v.path},actual)
+    requireThat(Number.isSafeInteger(actual.depot_id)&&actual.depot_id>0&&
       typeof actual.object_id==='string'&&/^[a-f0-9]{64}$/.test(actual.object_id),'denied')
     if(Object.hasOwn(v,'object_id'))requireThat(actual.object_id===v.object_id,'denied')
   }else{
@@ -137,7 +139,9 @@ export async function resolveEvidence(s,profile,name,locator,authorize){
       v.size>=0&&typeof v.sha256==='string'&&/^[a-f0-9]{64}$/.test(v.sha256))
   }
   const op=name==='lode'?'revision.read':'runs.read'
-  if(name==='lode')requireThat(product.capabilities.includes('path.read'),'unsupported_operation')
+  // M10 can preview a registered revision but cannot attest the active depot ID.
+  // Pinned reads use revision.read only. A path grant cannot fill that gap.
+  if(name==='lode')requireThat(product.adapter_version!=='1.0+psina.740450a4','unsupported_operation')
   // The trusted build has no detail.read contract. validate() rejects profiles
   // claiming this assignment even when an operator or raw grant is present.
   requireThat(p.products.shnir.capabilities.includes('detail.read')&&product.capabilities.includes(op)&&

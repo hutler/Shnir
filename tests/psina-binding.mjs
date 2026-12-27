@@ -13,7 +13,7 @@ const build={installation_id:'ci-a',project_id:'tide',local_project:'tide',
   attempt_id:'33333333-3333-4333-8333-333333333333',path:'builds/game.zip',size:9,sha256:digest('fixture-a')}
 
 // The user still has an old link but a newly pinned profile names a new
-// depot. Reject the old identity even before checking path.read or detail.read.
+// depot. Reject the old identity even before checking revision.read or detail.read.
 const renewed=structuredClone(profile)
 renewed.installations.find(i=>i.product==='lode').projects[0].depot_id=18
 let calls=0
@@ -25,7 +25,8 @@ for(const [name,locator] of [['lode',source],['smelter',build]]){
   const operation=lode?'revision.read':'runs.read'
   const request={name,operation,origin:suite[name].origin,locator}
   const original=structuredClone(request)
-  const correct=lode?{depot:'game',depot_id:17,object_id:source.object_id}:
+  const correct=lode?{installation_id:'source-a',depot:'game',depot_id:17,branch:'main',
+    revision:2,path:source.path,object_id:source.object_id}:
     {path:build.path,size:build.size,sha256:build.sha256}
   let observed=correct,allowed=true,reads=0,offline=false
   async function lookup(query){
@@ -34,6 +35,11 @@ for(const [name,locator] of [['lode',source],['smelter',build]]){
     if(offline)throw Error('private upstream details')
     // Even an exact echo plus allowed=true must not override changed live data.
     return {allowed,locator:query.locator,observed}
+  }
+  if(lode){
+    await assert.rejects(checkEvidenceAtTarget({...request,operation:'path.read'},lookup),
+      {code:'unsupported_operation'})
+    assert.equal(reads,0)
   }
   const check=()=>checkEvidenceAtTarget(request,lookup)
   const deny=async()=>assert.rejects(check(),{code:'denied',message:'denied'})
@@ -44,6 +50,11 @@ for(const [name,locator] of [['lode',source],['smelter',build]]){
     {...correct,depot_id:Number.MAX_SAFE_INTEGER+1},
     {...correct,depot_id:undefined},
     {...correct,depot:'renamed'},
+    {...correct,installation_id:'other'},
+    {...correct,branch:'other'},
+    {...correct,revision:3},
+    {...correct,path:'Content/Private/rock.txt'},
+    {path:source.path,revision:2,object_id:source.object_id}, // legacy M10 reply
     {...correct,object_id:digest('fixture-b')},
     {...correct,object_id:undefined}
   ]:[
