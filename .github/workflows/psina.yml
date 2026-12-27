@@ -124,6 +124,14 @@ jobs:
         run: |
           node ../../tests/psina-web.mjs
           SHNIR_TEST_OPERATOR=1 node ../../tests/psina-web.mjs
+      - name: Check public issuer denial, local archive and browser cache after revocation
+        if: matrix.track == 'candidate'
+        working-directory: target/psina
+        env:
+          SHNIR_OLD: ../legacy
+          SHNIR_NEW: ../..
+          PSINA_MAINTENANCE: '0'
+        run: node ../../tests/psina-h0q.mjs --baseline-client
       - name: Verify native Smelter migrations and exact Tide attempt after HEAD changes
         if: matrix.track == 'candidate'
         env:

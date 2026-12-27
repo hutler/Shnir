@@ -5,14 +5,14 @@ import {createRequire} from 'node:module'
 import {join,resolve} from 'node:path'
 import {startWeb} from '../suite/web.mjs'
 
-// Only called inside withDetailProduct. No external URLs or credentials.
+// Only called in disposable PSina labs. No external URLs or credentials.
 export async function clientCheck({site,lab,artist,web,listen,data,ins,exchange,f,login,check,
-  summary,detail,setStage}){
+  summary,detail,baseline,setStage}){
   setStage('client_grants')
-  await site.grant([summary,detail])
+  await site.grant(baseline?[summary]:[summary,detail])
   const active=async()=>{
     assert.equal(await check(summary),true)
-    assert.equal(await check(detail),true)
+    assert.equal(await check(detail),!baseline)
   }
   await active()
   const {adapter}=ins
@@ -115,13 +115,15 @@ export async function clientCheck({site,lab,artist,web,listen,data,ins,exchange,
     assert.deepEqual(await auth.run('summary'),counts)
     await read('/summary',200,counts)
 
-    setStage('client_detail_revoked')
-    await site.revoke(detail)
-    assert.equal(await check(detail),false)
-    assert.equal(await check(summary),true)
-    await aggregate()
-    await closed()
-    await emptyStorage()
+    if(!baseline){
+      setStage('client_detail_revoked')
+      await site.revoke(detail)
+      assert.equal(await check(detail),false)
+      assert.equal(await check(summary),true)
+      await aggregate()
+      await closed()
+      await emptyStorage()
+    }
     setStage('client_summary_revoked')
     await site.revoke(summary,{offline:true})
     assert.equal(await check(summary),false)

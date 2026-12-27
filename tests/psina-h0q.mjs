@@ -20,26 +20,35 @@ const files={
   cert:resolve(process.env.CARGO_TARGET_DIR||'target','debug/examples/lab-cert'+ext)
 }
 const load=path=>import(pathToFileURL(resolve(path)).href)
-const clientTest=process.argv[2]==='--client-test'
-const result=data=>console.log(JSON.stringify({fixture:clientTest?'Shnir-4i6':'Shnir-8rg',acceptance:false,...data}))
+const baseline=process.argv[2]==='--baseline-client'
+const clientTest=baseline||process.argv[2]==='--client-test'
+const result=data=>console.log(JSON.stringify({fixture:baseline?'Shnir-l2q':clientTest?'Shnir-4i6':'Shnir-8rg',acceptance:false,...data}))
 let stage='arguments'
 
 async function main(){
   const [action]=process.argv.slice(2)
-  assert.ok(process.argv.length===3&&['--preflight','--disposable-test','--client-test'].includes(action))
+  assert.ok(process.argv.length===3&&['--preflight','--disposable-test','--client-test','--baseline-client'].includes(action))
   stage='contract'
   const revision=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',windowsHide:true,stdio:'pipe'}).trim()
-  assert.equal(revision,'04a1d4b011b1e9a524d35d4d08e42f481f705f84')
-  const {installation,project,detail}=await load('tests/shnir-detail/contract.mjs')
-  assert.equal(installation,'shnir-tide')
-  assert.equal(project,'tide')
-  assert.deepEqual(detail,{object_type:'project',object_id:'tide',operation:'detail.read'})
+  const installation='shnir-tide',project='tide'
+  const detail={object_type:'project',object_id:project,operation:'detail.read'}
+  let withLab
+  if(baseline){
+    assert.equal(revision,'6d813f77055237942dd6a4f6346d32f5f1a4780e')
+    withLab=(await load('scripts/product-lab.mjs')).withProduct
+  }else{
+    assert.equal(revision,'04a1d4b011b1e9a524d35d4d08e42f481f705f84')
+    const contract=await load('tests/shnir-detail/contract.mjs')
+    assert.equal(contract.installation,installation)
+    assert.equal(contract.project,project)
+    assert.deepEqual(contract.detail,detail)
+    withLab=(await load('tests/shnir-detail/lab.mjs')).withDetailProduct
+  }
   const old=scopes(project)
   assert.deepEqual(old.map(t=>t.operation),['summary.read','operator','raw.read'])
   const [summary,operator,raw]=old
-  const {withDetailProduct}=await load('tests/shnir-detail/lab.mjs')
   const {seed}=await load('scripts/shnir-lab.mjs')
-  assert.equal(typeof withDetailProduct,'function')
+  assert.equal(typeof withLab,'function')
   assert.equal(typeof seed,'function')
   stage='binaries'
   const missing=Object.keys(files).filter(name=>!existsSync(files[name]))
@@ -53,8 +62,14 @@ async function main(){
     return
   }
   stage='disposable_lab'
-  await withDetailProduct(async({lab,db,artists,connect,project:registered})=>{
+  await withLab(async({lab,db,artists,connect,project:registered})=>{
     assert.equal(registered,project)
+    // Read the installed profile in this disposable DB. Never simulate an
+    // issuer grant by returning a positive answer from a client stub.
+    stage='issuer_profile'
+    const {rows}=await db.migrator.query(
+      "SELECT psina.profile_operation('shnir','project','detail.read') AS enabled")
+    assert.equal(rows[0].enabled,!baseline)
     const data=mkdtempSync(join(db.root,'shnir-h0q-'))
     const f=await seed(data)
     for(const name of ['cert.pem','key.pem']){
@@ -74,7 +89,7 @@ async function main(){
       stage='connect'
       const site=await connect({name:'a',kind:'shnir',installation,local_project:project,local_id:actor,
         ...(clientTest?{redirectUri:web+'/callback'}:{}),
-        targets:[...old,detail],adapter,prove:()=>adapter.identify(f.operator),inventory:{authorship:[actor]}})
+        targets:baseline?old:[...old,detail],adapter,prove:()=>adapter.identify(f.operator),inventory:{authorship:[actor]}})
       assert.ok(site.subject===subject&&site.project===project&&site.installation===installation)
       await site.setMode('pilot')
       await site.setMode('managed')
@@ -89,7 +104,7 @@ async function main(){
         const {clientCheck}=await import('./psina-h0q-client.mjs')
         const setStage=name=>{stage=name}
         await clientCheck({site,lab,artist:artists.a,web,listen,data,ins,exchange,f,login,check,
-          summary,detail,setStage})
+          summary,detail,baseline,setStage})
         return
       }
       stage='detail_only'
@@ -169,9 +184,9 @@ async function main(){
       await site.setMode('standalone')
     }finally{await ch.close()}
   })
-  if(action==='--client-test'){
+  if(clientTest){
     result({stage:'client_complete',revision,installation,project,executed:true,
-      localDenied:true,onlineGrant:true,cacheReplay:false,detailRoute:false})
+      localDenied:true,summaryGranted:true,detailGranted:!baseline,cacheReplay:false,detailRoute:false})
     return
   }
   result({stage:'fixture_complete',revision,installation,project,detail,executed:true,

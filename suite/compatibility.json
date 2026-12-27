@@ -58,8 +58,13 @@
     "linux_x64":{
       "archive_sha256":"2a2a180a26269a59cf198496af66e850738a85353aeb0d55f9679e5dedaa6452",
       "server_sha256":"892f1bb4b341bbbd95eb616ecaf4d9ed65343dbbda0c08ca5f3cfa206c008111",
-      "status":"archive_checked_only",
-      "attempt_verified":false
+      "evidence":"https://github.com/hutler/UmpaLumpaCDCI/actions/runs/52171374675",
+      "report_sha256":"00adab66c968e61d2f2213ebb19d1ee71c94efb95a185556110f1db3934e91fd",
+      "adapter":"F14",
+      "fixture":"adapted",
+      "attempt_verified":true,
+      "revision":2,
+      "head":3
     }
   },
   "operations": {"summary.read":"online","operator":"human","raw.read":"operator_and_local_raw","detail.read":"unsupported","feedback.image":"unsupported"},

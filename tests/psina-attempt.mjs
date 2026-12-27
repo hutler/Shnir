@@ -23,7 +23,12 @@ function run(file){
   // Do not publish raw issuer output, local paths or synthetic subjects.
   const child=spawnSync(process.execPath,[file,lab],{cwd:product,env,encoding:'utf8',
     windowsHide:true,timeout:600000,maxBuffer:8*1024*1024})
-  assert.equal(child.status,0,'Smelter test failed: '+file)
+  if(child.status!==0){
+    // Include only source locations, never response bodies or command arguments.
+    const frames=[...String(child.stderr).matchAll(/([a-zA-Z0-9_-]+\.mjs:\d+:\d+)/g)]
+    console.error('Smelter test failed',file,child.status,frames.slice(0,6).map(m=>m[1]))
+    throw Error('Smelter fixture failed')
+  }
   return child.stdout.split(/\r?\n/)
 }
 const rows=run('tests/psina-a14.mjs').filter(s=>s.startsWith('{"A14":true')).map(s=>JSON.parse(s))
@@ -34,6 +39,8 @@ const migrations=rows.map(({source,sha256,protocol,floor,T142,T143,T144})=>{
   assert.equal(protocol,1)
   assert.ok(T142.streamStopMs>=0&&T142.streamStopMs<=5000)
   assert.equal(T143.staleLinkDenied,true)
+  assert.equal(T144.deliveries,2)
+  assert.equal(T144.launches,1)
   assert.equal(T144.rollback,true)
   return {floor,rollback:T144.rollback,streamStopMs:T142.streamStopMs}
 })

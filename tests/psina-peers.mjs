@@ -27,7 +27,17 @@ export async function peers({connect,db,shnir}){
     const work=scope({adapter:source.adapter,installation:lode.installation,project:lode.project,send:lode.send,
       objects:new Map([['rev2',target]]),executors:new Map()})
     const read=()=>work.read(ls.token,'rev2',target)
-    assert.equal((await read()).revision,2)
+    const pinned=await read()
+    assert.equal(pinned.revision,2)
+    assert.equal(pinned.path,target.path)
+    assert.match(pinned.object_id,/^[a-f0-9]{64}$/)
+    assert.equal(pinned.size,Buffer.byteLength('Environment\n'))
+    assert.equal(Buffer.from(pinned.prefix_base64,'base64').toString(),'Environment\n')
+    // A real preview still lacks the depot identity required for navigation.
+    assert.equal(Object.hasOwn(pinned,'depot_id'),false)
+    for(const delta of [{revision:3},{depot:'other'},{branch:'other'}]){
+      await assert.rejects(work.read(ls.token,'rev2',{...target,...delta}))
+    }
     assert.deepEqual(lode.targets,[revision])
     await assert.rejects(source.adapter.read(ls.token,{object_type:'path',object_id:'assets',operation:'path.read'},target))
     console.log('PASS Lode revision-only login, pinned r2 and direct path.read denial')
@@ -53,11 +63,11 @@ export async function peers({connect,db,shnir}){
     const list=()=>reader.run('runs',{limit:1,offset:0})
     assert.equal((await list()).total,2)
     return {close,async check(){
-      assert.equal((await read()).revision,2)
+      assert.equal((await read()).object_id,pinned.object_id)
       assert.equal((await list()).total,2)
       await sm.revoke(runs)
       await assert.rejects(list())
-      assert.equal((await read()).revision,2)
+      assert.equal((await read()).object_id,pinned.object_id)
       await lode.revoke(revision)
       await assert.rejects(read())
       store.checkHistory()
