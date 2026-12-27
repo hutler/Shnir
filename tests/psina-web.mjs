@@ -36,6 +36,8 @@ await withProduct(async({lab,db,artists,owner:admin,product,connect})=>{
     await site.setMode('pilot')
     await site.setMode('managed')
     await site.grant(targets[0])
+    const privileged=process.env.SHNIR_TEST_OPERATOR==='1'
+    if(privileged)await site.grant(targets.slice(1))
     assert.equal((await ins.inventory()).mode,'managed')
     if(process.env.SHNIR_PEERS==='1'){
       peers=await (await import('./psina-peers.mjs')).peers({connect,db,shnir:site})
@@ -65,16 +67,22 @@ await withProduct(async({lab,db,artists,owner:admin,product,connect})=>{
     assert.equal((await exchange(wrong,lab.ca,'GET',{Cookie:cookie(foreign)})).status,403)
     assert.equal((await exchange(origin+'/login?return=https://other.invalid',lab.ca,'GET')).status,401)
     const get=path=>exchange(origin+path,lab.ca,'GET',{Cookie:cookie(r)})
-    const detail=await get('/issues/unknown')
-    assert.equal(detail.status,403)
-    assert.equal(JSON.parse(detail.raw).required,'detail.read')
+    for(const path of ['/issues/unknown','/events/'+f.files.event,'/evidence/lode','/evidence/smelter']){
+      const detail=await get(path)
+      assert.equal(detail.status,403)
+      assert.deepEqual(JSON.parse(detail.raw),{error:'unsupported_operation',required:'detail.read'})
+      assert.equal(detail.headers.location,undefined)
+    }
+    console.log('PASS detail.read closed including both peers',privileged?'operator + raw':'summary only')
     const expected={items:[{severity:'error',count:2}]}
     assert.deepEqual(JSON.parse((await get('/summary')).raw),expected)
     offline=true
     assert.equal((await get('/summary')).status,403)
     assert.equal((await ins.inventory()).mode,'managed')
     offline=false
-    assert.equal((await get('/api/v1/projects/tide/events/'+f.files.event+'/attachments/'+f.files['private-dump'])).status,403)
+    const raw=await get('/api/v1/projects/tide/events/'+f.files.event+'/attachments/private-dump')
+    assert.equal(raw.status,privileged?200:403)
+    if(privileged)assert.ok(Buffer.from(raw.raw).toString()===f.files['private-dump'])
     const proof=agent.proof()
     const proof_file=join(db.root,'proof.json')
     writeFileSync(proof_file,JSON.stringify(agent.proof()),{mode:0o600})
@@ -99,7 +107,7 @@ await withProduct(async({lab,db,artists,owner:admin,product,connect})=>{
     await peers?.check()
     await site.setMode('standalone')
     assert.equal((await ins.inventory()).mode,'standalone')
-    console.log('PASS Shnir process, OIDC, online revoke, signed agent, replay, raw denial, rollback')
+    console.log('PASS Shnir process, OIDC, online revoke, signed agent, replay, raw policy, rollback')
   }finally{
     await close?.()
     active?.client.close()

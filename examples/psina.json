@@ -75,7 +75,7 @@
       "capability_version": 1,
       "capabilities": [
         "revision.read",
-        "path.read"
+        "shelf.propose"
       ],
       "projects": [
         {

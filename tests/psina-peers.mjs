@@ -14,18 +14,23 @@ export async function peers({connect,db,shnir}){
   const close=async()=>{try{await host?.close()}finally{await source.close()}}
   try{
     await depot(source)
-    const lode=await connect({peerName:'b',installation:source.installation,local_id:source.local_id,
+    // M10 only implements a registered revision for human reads.
+    const revision={object_type:'revision',object_id:'rev2',operation:'revision.read'}
+    const lode=await connect({targets:[revision],peerName:'b',installation:source.installation,local_id:source.local_id,
       prove:source.prove,adapter:source.adapter,redirectUri:'https://127.0.0.3:8443/callback'})
     lode.loginTarget=lode.targets[0]
     await lode.setMode('pilot')
     await lode.setMode('managed')
-    await lode.grant(lode.targets.slice(0,2))
+    await lode.grant(revision)
     const user=await lode.login()
     const ls=await source.adapter.signIn(lode,user)
     const work=scope({adapter:source.adapter,installation:lode.installation,project:lode.project,send:lode.send,
       objects:new Map([['rev2',target]]),executors:new Map()})
     const read=()=>work.read(ls.token,'rev2',target)
     assert.equal((await read()).revision,2)
+    assert.deepEqual(lode.targets,[revision])
+    await assert.rejects(source.adapter.read(ls.token,{object_type:'path',object_id:'assets',operation:'path.read'},target))
+    console.log('PASS Lode revision-only login, pinned r2 and direct path.read denial')
     await assert.rejects(work.read(ls.token,'rev2',adjacent))
 
     const store=seed(db.root)
@@ -53,7 +58,7 @@ export async function peers({connect,db,shnir}){
       await sm.revoke(runs)
       await assert.rejects(list())
       assert.equal((await read()).revision,2)
-      await lode.revoke(lode.targets[1])
+      await lode.revoke(revision)
       await assert.rejects(read())
       store.checkHistory()
       console.log('PASS one PSina account, three isolated clients, pinned revision, independent online revocation')

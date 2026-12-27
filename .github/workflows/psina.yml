@@ -8,6 +8,16 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2022, ubuntu-24.04]
+        track: [pilot, candidate]
+        include:
+          - track: pilot
+            issuer: c49e7d6c680916de46d249f4129b60a12a844cbe
+            source: 4beae06d2e43b2ebb720d4470fdaa0d449f22c64
+            product: 8d6134e8137cd3ccc8d551d9d6d6db8b07a79b1e
+          - track: candidate
+            issuer: 6d813f77055237942dd6a4f6346d32f5f1a4780e
+            source: f02cf4ccede3e4d3c92874d0e632b474e3182703
+            product: c8a6a19953ed00a69a4589c05149e1f7e7105fab
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -25,7 +35,7 @@ jobs:
         with:
           path: target/psina
           repository: hutler/PSina
-          ref: c49e7d6c680916de46d249f4129b60a12a844cbe
+          ref: ${{ matrix.issuer }}
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
@@ -36,13 +46,14 @@ jobs:
         with:
           path: target/psina/source
           repository: hutler/Lode
-          ref: 4beae06d2e43b2ebb720d4470fdaa0d449f22c64
+          ref: ${{ matrix.source }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           path: target/psina/product
           repository: hutler/UmpaLumpaCDCI
-          ref: 8d6134e8137cd3ccc8d551d9d6d6db8b07a79b1e
+          ref: ${{ matrix.product }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -79,8 +90,12 @@ jobs:
           assert.ok(m.newApproval && m.oldPeerDenied)
           JS
       - name: Validate profile and rejection paths
-        run: node tests/psina-profile.mjs
+        run: |
+          node tests/psina-profile.mjs
+          node tests/psina-detail.mjs
+          node tests/psina-binding.mjs
       - name: Build Smelter PR 15 and the Lode M10 core
+        if: matrix.track == 'pilot'
         working-directory: target/psina
         env:
           LODE_BUILD_VERSION: 0.5.4+psina.740450a4
@@ -90,8 +105,15 @@ jobs:
           test "$(git -C source rev-parse "$tree:lode")" = 740450a44f384478424ce4ad87475101508f4b8a
           (cd source/lode && cargo build --locked --bin lode --bin loded)
           (cd product && npm --prefix web ci && npm --prefix web run build && cargo build --locked --bin smelter && cargo test --locked -p smelter --bin smelter --no-run)
+      - name: Build Smelter 1.4.1 and integrated Lode without core.patch
+        if: matrix.track == 'candidate'
+        working-directory: target/psina
+        run: |
+          test "$(git -C source rev-parse HEAD:lode/crates)" = ccd8369626f7e78e5d9af4aff761838797e7ca54
+          (cd source/lode && cargo build --locked --bin lode --bin loded)
+          (cd product && npm --prefix web ci && npm --prefix web run build && cargo build --locked --bin smelter --bin smelter-agent --bin smelter-game && cargo test --locked -p smelter --bin smelter --no-run)
       - name: Compare release matrix and record lab binary hashes
-        run: node tests/psina-versions.mjs
+        run: node tests/psina-versions.mjs ${{ matrix.track == 'candidate' && '--ci' || '' }} | tee target/versions.json
       - name: Shared login and independent revocation twice
         working-directory: target/psina
         env:
@@ -101,4 +123,17 @@ jobs:
           PSINA_MAINTENANCE: '0'
         run: |
           node ../../tests/psina-web.mjs
-          node ../../tests/psina-web.mjs
+          SHNIR_TEST_OPERATOR=1 node ../../tests/psina-web.mjs
+      - name: Verify native Smelter migrations and exact Tide attempt after HEAD changes
+        if: matrix.track == 'candidate'
+        env:
+          PSINA_MAINTENANCE: '0'
+        run: node tests/psina-attempt.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: psina-${{ matrix.track }}-${{ runner.os }}
+          path: |
+            target/versions.json
+            target/attempt.json
+          if-no-files-found: error
+          retention-days: 14

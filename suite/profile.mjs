@@ -50,6 +50,11 @@ export function validate(s,profile){
     const app=s[product],key={shnir:'project_id',smelter:'project',lode:'depot'}[product]
     exact(app,['instance','origin',key,...product==='lode'?['branch']:[]])
     if(app.instance!==instance)continue
+    if(product==='lode'){
+      requireThat(entry.product_version==='0.5.4'&&entry.adapter_version==='1.0+psina.740450a4','unsupported_version')
+      requireThat(capabilities.every(v=>['revision.read','shelf.propose'].includes(v)),'unsupported_operation')
+    }
+    if(product==='shnir')requireThat(capabilities.every(v=>['summary.read','operator','raw.read'].includes(v)),'unsupported_operation')
     const mapping=projects.find(m=>m.local_project===app[key])
     requireThat(mapping&&app.origin===entry.origin,'binding_mismatch')
     products[product]={...entry,...mapping}
@@ -76,7 +81,36 @@ export function loadProfile(suite,profile,trust){
   return {s,p:validate(s,profileData),profile:profileData}
 }
 
-// Coordinates are not grants. Call the target's authenticated resolver on every open.
+// Compare exact, previously validated coordinates. This pure comparison grants no rights.
+export function checkCoordinates(expected,actual){
+  requireThat(actual&&Object.keys(expected).every(k=>actual[k]===expected[k]),'denied')
+}
+
+// Internal post-authorization check. A target adapter must obtain observed
+// metadata from the resource in the same authorized read, never from the
+// request or the cached preview. This function returns neither data nor a URL.
+export async function checkEvidenceAtTarget(request,authorize){
+  const expected=structuredClone(request)
+  const {name,locator:v}=expected
+  requireThat(['lode','smelter'].includes(name)&&typeof authorize==='function','unsupported_operation')
+  let result
+  try{result=await authorize(structuredClone(expected))}
+  catch{requireThat(false,'denied')}
+  requireThat(result?.allowed===true,'denied')
+  checkCoordinates(v,result.locator)
+  const actual=result.observed
+  if(name==='lode'){
+    requireThat(Number.isSafeInteger(actual?.depot_id)&&actual.depot_id>0&&
+      actual.depot_id===v.depot_id&&actual.depot===v.local_project&&
+      typeof actual.object_id==='string'&&/^[a-f0-9]{64}$/.test(actual.object_id),'denied')
+    if(Object.hasOwn(v,'object_id'))requireThat(actual.object_id===v.object_id,'denied')
+  }else{
+    requireThat(typeof actual?.sha256==='string'&&/^[a-f0-9]{64}$/.test(actual.sha256)&&
+      actual.sha256===v.sha256&&actual.size===v.size&&actual.path===v.path,'denied')
+  }
+}
+
+// Reserving a locator does not authorize navigation.
 // Never turn a URL from a game, a crash log or a CI manifest into a navigation link.
 export async function resolveEvidence(s,profile,name,locator,authorize){
   const p=validate(s,profile)
@@ -84,7 +118,10 @@ export async function resolveEvidence(s,profile,name,locator,authorize){
   const product=p.products[name]
   const common=['installation_id','project_id','local_project']
   const fields=name==='lode'?['depot_id','revision','path']:['pipeline_id','run_id','attempt_id','path','size','sha256']
-  if(name==='lode'&&Object.hasOwn(locator??{},'object_id'))fields.push('object_id')
+  if(name==='lode'){
+    fields.push('branch')
+    if(Object.hasOwn(locator??{},'object_id'))fields.push('object_id')
+  }
   const v=structuredClone(locator)
   exact(v,common.concat(fields))
   requireThat(v.installation_id===product.installation_id&&v.local_project===product.local_project&&
@@ -93,15 +130,18 @@ export async function resolveEvidence(s,profile,name,locator,authorize){
     v.path.split('/').every(part=>part&&part!=='.'&&part!=='..'&&!/[\\:\x00-\x1f]/.test(part)))
   if(name==='lode'){
     if(Object.hasOwn(v,'object_id'))requireThat(typeof v.object_id==='string'&&/^[a-f0-9]{64}$/.test(v.object_id))
-    requireThat(v.depot_id===product.depot_id&&Number.isSafeInteger(v.revision)&&v.revision>0)
+    requireThat(Number.isSafeInteger(v.revision)&&v.revision>0&&Number.isSafeInteger(v.depot_id)&&v.depot_id>0)
+    requireThat(v.branch===s.lode.branch&&v.depot_id===product.depot_id,'binding_mismatch')
   }else{
     requireThat([v.pipeline_id,v.run_id,v.attempt_id].every(uuid)&&Number.isSafeInteger(v.size)&&
       v.size>=0&&typeof v.sha256==='string'&&/^[a-f0-9]{64}$/.test(v.sha256))
   }
   const op=name==='lode'?'revision.read':'runs.read'
   if(name==='lode')requireThat(product.capabilities.includes('path.read'),'unsupported_operation')
-  requireThat(product.capabilities.includes(op)&&typeof authorize==='function','unsupported_operation')
-  const result=await authorize({name,origin:s[name].origin,operation:op,locator:structuredClone(v)})
-  requireThat(result?.allowed===true&&Object.keys(v).every(k=>result.locator?.[k]===v[k]),'denied')
+  // The trusted build has no detail.read contract. validate() rejects profiles
+  // claiming this assignment even when an operator or raw grant is present.
+  requireThat(p.products.shnir.capabilities.includes('detail.read')&&product.capabilities.includes(op)&&
+    typeof authorize==='function','unsupported_operation')
+  await checkEvidenceAtTarget({name,origin:s[name].origin,operation:op,locator:v},authorize)
   return v
 }

@@ -38,7 +38,7 @@ export async function provision({lab,db,artists,owner,product,binary}){
   const {id,challenge}=await api('begin-link',{},who)
   const origin='https://127.0.0.2:'+await spare()
   const {client_id,client_secret}=lab.command('oidc-client','web',origin+'/callback',origin+'/backchannel')
-  const s=JSON.parse(readFileSync('../../examples/suite.json')),profile=JSON.parse(readFileSync('../../examples/psina.json'))
+  const s=JSON.parse(readFileSync('../../examples/suite.json')),profile=JSON.parse(readFileSync(process.env.SHNIR_TEST_PROFILE??'../../examples/psina.json'))
   s.shnir.origin=origin
   profile.issuer=lab.base
   Object.assign(profile.installations.find(i=>i.product==='shnir'),{origin,client_id,installation_id:installation})

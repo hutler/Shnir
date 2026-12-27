@@ -109,7 +109,8 @@ export async function startWeb({site,adapter,origin,cert,key,bind}) {
       return reply(200,await adapter.tool(site,'shnir_summary',{project:site.local_project},proof))
     }
     if(!session)return reply(401,{error:'unauthenticated'})
-    if(req.method==='GET'&&/^\/(issues|evidence|events)(\/|$)/.test(path)){
+    if(req.method==='GET'&&/^\/(?:api\/v1\/projects\/[^/?]+\/)?(?:issues|evidence|events)(?:[/?]|$)/.test(path)&&
+        !/^\/api\/v1\/projects\/[\w.-]+\/events\/[\w.-]+\/attachments\/[\w.-]+$/.test(path)){
       return reply(403,{error:'unsupported_operation',required:'detail.read'})
     }
     if(req.method!=='GET')return reply(404,{error:'not_found'})
