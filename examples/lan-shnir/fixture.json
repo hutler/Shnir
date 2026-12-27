@@ -1,0 +1,9 @@
+{
+  "project":"tide",
+  "shnir":{"installation":"shnir-tide","client":"fixture-shnir"},
+  "smelter":{"installation":"ci-a","client":"fixture-smelter"},
+  "lode":{"installation":"source-a","client":"fixture-lode","depot_id":17},
+  "subject":"REPLACE",
+  "binary_sha256":"REPLACE",
+  "backup_sha256":"REPLACE"
+}

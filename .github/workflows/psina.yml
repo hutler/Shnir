@@ -194,6 +194,7 @@ jobs:
           JS
       - name: Validate profile and rejection paths
         run: |
+          node examples/lan-shnir/offline.mjs target/psina
           node tests/psina-profile.mjs
           node tests/psina-detail.mjs
           node tests/psina-binding.mjs
