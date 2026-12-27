@@ -47,9 +47,9 @@ export function pack(dir,bin,key,{full=false,schema=5,testOnly=true}={}){
   copyFileSync(bin,join(payload,name))
   copyFileSync('LICENSE',join(payload,'LICENSE'))
   if(full){
-    for(const folder of ['examples','docs','schemas']){
+    for(const folder of ['examples','docs','schemas','suite']){
       for(const path of readdirSync(folder,{recursive:true})){
-        if(!/\.(md|json|toml)$/.test(path))continue
+        if(!/\.(md|json|toml|mjs)$/.test(path))continue
         const dest=join(payload,folder,path)
         mkdirSync(dirname(dest),{recursive:true})
         copyFileSync(join(folder,path),dest)

@@ -1,0 +1,8 @@
+{
+  "examples/oidc/client.mjs": "df3b5be5542b981e9066f7e5e2dbde23f38bdadcdbd9d31a857ba01367174e45",
+  "examples/oidc/native.mjs": "f565133027092645247dfe0a5ca9a69b1d3ae6c4951f0a96f71680dc284ab0ca",
+  "examples/adapter/client.mjs": "2c5ee396688edb4f84b3280a277d3cf0fdca189170f35535d7dcd89a50703aa6",
+  "examples/adapter/store.mjs": "e22a8c83020b166bf64aaa9144559bed4a53895a1ab0b3bfa363b14a57814561",
+  "examples/adapter/local.mjs": "af98bf827c1210c874166b14d8ea0cfc13316be445c97e69a4a4f7ff8062b3ba",
+  "examples/adapter/transport.mjs": "618cc32833ea8438b4d307f42c377577648c262c35a011f4208c91780810465e"
+}

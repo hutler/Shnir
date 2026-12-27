@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "issuer": {"product":"PSina","revision":"c49e7d6c680916de46d249f4129b60a12a844cbe","api":["M06","M07","M13"]},
+  "shnir": [
+    {"version":"0.8.1","schema":4,"managed":false,"status":"migration_source"},
+    {"version":"1.0.0-rc.1","schema":4,"managed":false,"status":"standalone"},
+    {"version":"1.0.0-rc.2","schema":5,"managed":true,"status":"single_actor_pilot"}
+  ],
+  "lode": {"version":"0.5.4","revision":"4beae06d2e43b2ebb720d4470fdaa0d449f22c64","adapter_tree":"740450a44f384478424ce4ad87475101508f4b8a","status":"external_lab","requires":["lode-59b","lode-54h","lode-bxl"]},
+  "smelter": {"version":"1.3.1","status":"pr_lab","revision":"8d6134e8137cd3ccc8d551d9d6d6db8b07a79b1e","requires":["smelt-fj8.3","smelt-fj8.4","smelt-fj8.5"],"incompatible_patch_base":"5732bbbcee61186d7b856f95466e7db84c2f7585"},
+  "joint": {"available":false,"requires":["PSina-3sp","PSina-ema","Shnir-wc5.12"]}
+}

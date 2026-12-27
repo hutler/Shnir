@@ -1,0 +1,62 @@
+// Both hosts use the artist's existing PSina browser session. They get different
+// OIDC clients, different product cookies and independent local identities.
+import assert from 'node:assert/strict'
+import {randomBytes} from 'node:crypto'
+import {lodeServer} from '../target/psina/scripts/lode-server.mjs'
+import {seed as depot,target,adjacent} from '../target/psina/scripts/lode-depot.mjs'
+import {scope} from '../target/psina/adapters/lode/work.mjs'
+import {bridge} from '../target/psina/adapters/smelter/bridge.mjs'
+import {seed,launch,hash} from '../target/psina/scripts/smelter-store.mjs'
+
+export async function peers({connect,db,shnir}){
+  const source=await lodeServer(db,'a')
+  let host
+  const close=async()=>{try{await host?.close()}finally{await source.close()}}
+  try{
+    await depot(source)
+    const lode=await connect({peerName:'b',installation:source.installation,local_id:source.local_id,
+      prove:source.prove,adapter:source.adapter,redirectUri:'https://127.0.0.3:8443/callback'})
+    lode.loginTarget=lode.targets[0]
+    await lode.setMode('pilot')
+    await lode.setMode('managed')
+    await lode.grant(lode.targets.slice(0,2))
+    const user=await lode.login()
+    const ls=await source.adapter.signIn(lode,user)
+    const work=scope({adapter:source.adapter,installation:lode.installation,project:lode.project,send:lode.send,
+      objects:new Map([['rev2',target]]),executors:new Map()})
+    const read=()=>work.read(ls.token,'rev2',target)
+    assert.equal((await read()).revision,2)
+    await assert.rejects(work.read(ls.token,'rev2',adjacent))
+
+    const store=seed(db.root)
+    host=launch(store.root)
+    const code=randomBytes(32).toString('hex'),project='tide',installation='smelter'
+    const accounts=new Map([['art',{project,digest:hash(code),rights:['runs.read'],channels:[]}]])
+    const adapter=bridge({installation,accounts,call:host.call})
+    const runs={object_type:'project',object_id:project,operation:'runs.read'}
+    const sm=await connect({peerName:'c',installation,kind:'smelter',local_id:'art',local_project:project,adapter,
+      targets:[runs],prove:()=>adapter.identify(code),redirectUri:'https://127.0.0.4:8443/callback'})
+    await sm.setMode('pilot')
+    await sm.setMode('managed')
+    await sm.grant(runs)
+    assert.equal(store.schema(),1009)
+    assert.equal(new Set([sm.clientId,lode.clientId,shnir.clientId]).size,3)
+    assert.ok(lode.subject===shnir.subject&&sm.subject===shnir.subject)
+    // M14 defers the online audience decision to the first read.
+    await assert.rejects(async()=> (await adapter.signIn(sm,user)).run('runs',{limit:1,offset:0}))
+    const reader=await adapter.signIn(sm,await sm.login())
+    const list=()=>reader.run('runs',{limit:1,offset:0})
+    assert.equal((await list()).total,2)
+    return {close,async check(){
+      assert.equal((await read()).revision,2)
+      assert.equal((await list()).total,2)
+      await sm.revoke(runs)
+      await assert.rejects(list())
+      assert.equal((await read()).revision,2)
+      await lode.revoke(lode.targets[1])
+      await assert.rejects(read())
+      store.checkHistory()
+      console.log('PASS one PSina account, three isolated clients, pinned revision, independent online revocation')
+    }}
+  }catch(error){await close();throw error}
+}
